@@ -1,12 +1,22 @@
 import { MessageSquare, Sparkles } from 'lucide-react';
+import { useParams } from 'react-router-dom';
 
 export function RecommendationsPage() {
+  const { movieId } = useParams<{ movieId?: string }>();
+
   return (
     <div className="space-y-8">
       <section className="rounded-xl border border-flux-border bg-flux-surface p-6">
-        <div className="flex items-center gap-2 font-mono text-xs uppercase tracking-wider text-flux-magenta">
-          <Sparkles className="h-3.5 w-3.5" />
-          Movie Focus &amp; Details
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2 font-mono text-xs uppercase tracking-wider text-flux-magenta">
+            <Sparkles className="h-3.5 w-3.5" />
+            Movie Focus &amp; Details
+          </div>
+          {movieId && (
+            <span className="rounded-full border border-flux-magenta/40 bg-flux-wine/40 px-3 py-1 font-mono text-xs text-flux-white">
+              Selected Movie ID: #{movieId}
+            </span>
+          )}
         </div>
         <h1 className="mt-2 text-3xl font-bold tracking-tight text-flux-white">
           Recommendations &amp; Movie Details

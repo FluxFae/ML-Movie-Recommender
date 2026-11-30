@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { CatalogResponseSchema, ChatRequestSchema, HealthResponseSchema } from '../schemas.js';
+import {
+  CatalogResponseSchema,
+  ChatRequestSchema,
+  GenresResponseSchema,
+  HealthResponseSchema,
+} from '../schemas.js';
 
 describe('@ml-movie/contracts schemas', () => {
   it('validates a valid HealthResponse payload', () => {
@@ -64,6 +69,26 @@ describe('@ml-movie/contracts schemas', () => {
     expect(
       ChatRequestSchema.safeParse({
         messages: [{ role: 'user', content: '' }],
+      }).success,
+    ).toBe(false);
+  });
+
+  it('validates a GenresResponse payload and rejects invalid source', () => {
+    const parsed = GenresResponseSchema.parse({
+      genres: [
+        { id: 28, name: 'Action' },
+        { id: 878, name: 'Science Fiction' },
+      ],
+      source: 'tmdb',
+    });
+
+    expect(parsed.genres).toHaveLength(2);
+    expect(parsed.source).toBe('tmdb');
+
+    expect(
+      GenresResponseSchema.safeParse({
+        genres: [{ id: -1, name: '' }],
+        source: 'unknown',
       }).success,
     ).toBe(false);
   });

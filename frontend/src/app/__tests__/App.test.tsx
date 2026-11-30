@@ -34,6 +34,28 @@ describe('App navigation shell', () => {
       tmdbConfigured: true,
       timestamp: '2026-11-30T15:00:00.000Z',
     });
+    vi.spyOn(apiClient, 'fetchGenres').mockResolvedValue({
+      genres: [{ id: 878, name: 'Science Fiction' }],
+      source: 'cache',
+    });
+    vi.spyOn(apiClient, 'fetchCatalog').mockResolvedValue({
+      page: 1,
+      totalPages: 5,
+      totalResults: 100,
+      source: 'tmdb',
+      results: [
+        {
+          id: 693134,
+          title: 'Dune: Part Two',
+          overview: 'Follow the mythic journey.',
+          posterPath: '/dune.jpg',
+          backdropPath: null,
+          releaseDate: '2024-02-27',
+          voteAverage: 8.3,
+          genreIds: [878],
+        },
+      ],
+    });
 
     const user = userEvent.setup();
     renderApp('/');
@@ -44,6 +66,7 @@ describe('App navigation shell', () => {
 
     expect(screen.getByRole('heading', { name: 'ML Movie' })).toBeInTheDocument();
     expect(await screen.findByText('BFF + TMDB Ready')).toBeInTheDocument();
+    expect(await screen.findByText('Dune: Part Two')).toBeInTheDocument();
 
     await user.click(screen.getByRole('link', { name: 'Recommendations' }));
     expect(

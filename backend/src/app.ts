@@ -1,14 +1,24 @@
 import { Hono } from 'hono';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
+import { createCatalogRoutes } from './routes/catalog.js';
+import { createGenresRoutes } from './routes/genres.js';
 import { healthRoutes } from './routes/health.js';
+import type { CacheLike } from './services/edge-cache.js';
 import type { AppEnv } from './types/env.js';
 
-export function createApp(): Hono<AppEnv> {
+export interface AppDependencies {
+  fetchFn?: typeof fetch;
+  cache?: CacheLike | null;
+}
+
+export function createApp(deps: AppDependencies = {}): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
 
   app.onError(errorHandler);
 
   app.route('/api/health', healthRoutes);
+  app.route('/api/catalog', createCatalogRoutes(deps));
+  app.route('/api/genres', createGenresRoutes(deps));
 
   app.all('/api/*', notFoundHandler);
   app.all('/api', notFoundHandler);

@@ -20,6 +20,11 @@ export const GenreSchema = z.object({
   name: z.string().min(1),
 });
 
+export const GenresResponseSchema = z.object({
+  genres: z.array(GenreSchema),
+  source: z.enum(['tmdb', 'cache']),
+});
+
 export const MovieSummarySchema = z.object({
   id: z.number().int().positive(),
   title: z.string().min(1),
@@ -72,6 +77,7 @@ export const ChatResponseSchema = z.object({
 export type HealthResponse = z.infer<typeof HealthResponseSchema>;
 export type ApiError = z.infer<typeof ApiErrorSchema>;
 export type Genre = z.infer<typeof GenreSchema>;
+export type GenresResponse = z.infer<typeof GenresResponseSchema>;
 export type MovieSummary = z.infer<typeof MovieSummarySchema>;
 export type MovieDetail = z.infer<typeof MovieDetailSchema>;
 export type CatalogResponse = z.infer<typeof CatalogResponseSchema>;

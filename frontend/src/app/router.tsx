@@ -10,6 +10,7 @@ export function AppRoutes() {
       <Route element={<AppShell />}>
         <Route path="/" element={<CatalogPage />} />
         <Route path="/recommendations" element={<RecommendationsPage />} />
+        <Route path="/recommendations/:movieId" element={<RecommendationsPage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
