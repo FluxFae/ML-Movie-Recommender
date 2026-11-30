@@ -1,0 +1,18 @@
+import { Navigate, Route, Routes } from 'react-router-dom';
+import { CatalogPage } from '../features/catalog/CatalogPage';
+import { RecommendationsPage } from '../features/recommendations/RecommendationsPage';
+import { SettingsPage } from '../features/settings/SettingsPage';
+import { AppShell } from './layout/AppShell';
+
+export function AppRoutes() {
+  return (
+    <Routes>
+      <Route element={<AppShell />}>
+        <Route path="/" element={<CatalogPage />} />
+        <Route path="/recommendations" element={<RecommendationsPage />} />
+        <Route path="/settings" element={<SettingsPage />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Route>
+    </Routes>
+  );
+}

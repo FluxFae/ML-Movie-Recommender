@@ -1,0 +1,28 @@
+{
+  "name": "ml-movie-recommender",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "packageManager": "pnpm@12.23.0",
+  "scripts": {
+    "build": "pnpm --filter @ml-movie/contracts build && pnpm --filter @ml-movie/frontend build && pnpm --filter @ml-movie/backend build",
+    "typecheck": "pnpm --filter @ml-movie/contracts build && pnpm -r typecheck",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "pnpm --filter @ml-movie/contracts build && pnpm -r test",
+    "dev:backend": "pnpm --filter @ml-movie/backend dev",
+    "dev:frontend": "pnpm --filter @ml-movie/frontend dev"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.21.0",
+    "eslint": "^9.21.0",
+    "eslint-plugin-react-hooks": "^5.2.0",
+    "eslint-plugin-react-refresh": "^0.4.19",
+    "globals": "^16.0.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2",
+    "typescript-eslint": "^8.26.1",
+    "vitest": "^3.0.9"
+  }
+}

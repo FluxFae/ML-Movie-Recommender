@@ -1,0 +1,2 @@
+TMDB_READ_TOKEN=your_tmdb_v4_read_access_token_here
+APP_ENV=development

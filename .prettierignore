@@ -1,0 +1,8 @@
+dist
+coverage
+pnpm-lock.yaml
+frontend/resources
+odd
+.atl
+.engram
+project-context.json
