@@ -1,10 +1,17 @@
 import {
   CatalogResponseSchema,
+  ChatResponseSchema,
   GenresResponseSchema,
   HealthResponseSchema,
+  MovieDetailSchema,
+  RecommendationsResponseSchema,
   type CatalogResponse,
+  type ChatRequest,
+  type ChatResponse,
   type GenresResponse,
   type HealthResponse,
+  type MovieDetail,
+  type RecommendationsResponse,
 } from '@ml-movie/contracts';
 
 const TMDB_IMAGE_BASE_URL = 'https://image.tmdb.org/t/p';
@@ -13,10 +20,13 @@ async function fetchJson<T>(
   url: string,
   parse: (raw: unknown) => T,
   errorLabel: string,
+  init?: RequestInit,
 ): Promise<T> {
   const response = await fetch(url, {
+    ...init,
     headers: {
       Accept: 'application/json',
+      ...init?.headers,
     },
   });
 
@@ -42,6 +52,32 @@ export function fetchCatalog(page: number): Promise<CatalogResponse> {
 
 export function fetchGenres(): Promise<GenresResponse> {
   return fetchJson('/api/genres', (raw) => GenresResponseSchema.parse(raw), 'Genres request');
+}
+
+export function fetchMovieDetail(movieId: number): Promise<MovieDetail> {
+  return fetchJson(
+    `/api/movies/${movieId}`,
+    (raw) => MovieDetailSchema.parse(raw),
+    'Movie detail request',
+  );
+}
+
+export function fetchMovieRecommendations(movieId: number): Promise<RecommendationsResponse> {
+  return fetchJson(
+    `/api/movies/${movieId}/recommendations`,
+    (raw) => RecommendationsResponseSchema.parse(raw),
+    'Recommendations request',
+  );
+}
+
+export function sendChatMessage(payload: ChatRequest): Promise<ChatResponse> {
+  return fetchJson('/api/chat', (raw) => ChatResponseSchema.parse(raw), 'Chat request', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(payload),
+  });
 }
 
 export function getTmdbImageUrl(

@@ -56,6 +56,25 @@ describe('App navigation shell', () => {
         },
       ],
     });
+    vi.spyOn(apiClient, 'fetchMovieDetail').mockResolvedValue({
+      id: 693134,
+      title: 'Dune: Part Two',
+      overview: 'Follow the mythic journey.',
+      posterPath: '/dune.jpg',
+      backdropPath: null,
+      releaseDate: '2024-02-27',
+      voteAverage: 8.3,
+      genreIds: [878],
+      runtime: 166,
+      genres: [{ id: 878, name: 'Science Fiction' }],
+      originalLanguage: 'en',
+      voteCount: 5400,
+    });
+    vi.spyOn(apiClient, 'fetchMovieRecommendations').mockResolvedValue({
+      movieId: 693134,
+      provider: 'tmdb',
+      results: [],
+    });
 
     const user = userEvent.setup();
     renderApp('/');
@@ -70,7 +89,7 @@ describe('App navigation shell', () => {
 
     await user.click(screen.getByRole('link', { name: 'Recommendations' }));
     expect(
-      screen.getByRole('heading', { name: /Recommendations & Movie Details/i }),
+      await screen.findByRole('heading', { name: 'Dune: Part Two', level: 1 }),
     ).toBeInTheDocument();
 
     await user.click(screen.getByRole('link', { name: 'User Settings' }));

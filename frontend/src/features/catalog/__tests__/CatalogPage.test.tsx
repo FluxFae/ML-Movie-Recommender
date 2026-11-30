@@ -91,8 +91,31 @@ describe('CatalogPage', () => {
     expect(screen.getByText('Edge Cache')).toBeInTheDocument();
     expect(catalogSpy).toHaveBeenCalledWith(2);
 
+    vi.spyOn(apiClient, 'fetchMovieDetail').mockResolvedValue({
+      id: 335984,
+      title: 'Blade Runner 2049',
+      overview: 'Neo-noir sci-fi.',
+      posterPath: '/br2049.jpg',
+      backdropPath: null,
+      releaseDate: '2017-10-04',
+      voteAverage: 7.6,
+      genreIds: [878, 18],
+      runtime: 164,
+      genres: [
+        { id: 878, name: 'Science Fiction' },
+        { id: 18, name: 'Drama' },
+      ],
+      originalLanguage: 'en',
+      voteCount: 13000,
+    });
+    vi.spyOn(apiClient, 'fetchMovieRecommendations').mockResolvedValue({
+      movieId: 335984,
+      provider: 'tmdb',
+      results: [],
+    });
+
     await user.click(screen.getByRole('link', { name: /Blade Runner 2049/i }));
-    expect(await screen.findByText('Selected Movie ID: #335984')).toBeInTheDocument();
+    expect(await screen.findByText(/Focused Title • #335984/i)).toBeInTheDocument();
   });
 
   it('shows an error alert when catalog fails and recovers on Retry', async () => {

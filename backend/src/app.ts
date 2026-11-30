@@ -1,14 +1,21 @@
 import { Hono } from 'hono';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
+import type { ChatProvider } from './ports/chat-provider.js';
+import type { RecommendationProvider } from './ports/recommendation-provider.js';
 import { createCatalogRoutes } from './routes/catalog.js';
+import { createChatRoutes } from './routes/chat.js';
 import { createGenresRoutes } from './routes/genres.js';
 import { healthRoutes } from './routes/health.js';
+import { createMoviesRoutes } from './routes/movies.js';
 import type { CacheLike } from './services/edge-cache.js';
+import type { TmdbClient } from './services/tmdb-client.js';
 import type { AppEnv } from './types/env.js';
 
 export interface AppDependencies {
   fetchFn?: typeof fetch;
   cache?: CacheLike | null;
+  recommendationProviderFactory?: (client: TmdbClient) => RecommendationProvider;
+  chatProvider?: ChatProvider;
 }
 
 export function createApp(deps: AppDependencies = {}): Hono<AppEnv> {
@@ -19,6 +26,8 @@ export function createApp(deps: AppDependencies = {}): Hono<AppEnv> {
   app.route('/api/health', healthRoutes);
   app.route('/api/catalog', createCatalogRoutes(deps));
   app.route('/api/genres', createGenresRoutes(deps));
+  app.route('/api/movies', createMoviesRoutes(deps));
+  app.route('/api/chat', createChatRoutes(deps));
 
   app.all('/api/*', notFoundHandler);
   app.all('/api', notFoundHandler);

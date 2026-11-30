@@ -3,6 +3,8 @@ import type { AppEnv } from '../types/env.js';
 
 export const CACHE_TTL_CATALOG_SECONDS = 3600;
 export const CACHE_TTL_GENRES_SECONDS = 86400;
+export const CACHE_TTL_MOVIE_DETAIL_SECONDS = 21600;
+export const CACHE_TTL_RECOMMENDATIONS_SECONDS = 7200;
 
 export interface CacheLike {
   match(request: Request): Promise<Response | undefined>;

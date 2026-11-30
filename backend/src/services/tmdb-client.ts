@@ -4,6 +4,7 @@ import {
   GenreSchema,
   type CatalogResponse,
   type GenresResponse,
+  type MovieDetail,
   type MovieSummary,
 } from '@ml-movie/contracts';
 
@@ -21,6 +22,21 @@ const TmdbMovieSchema = z.object({
   genre_ids: z.array(z.number().int()).default([]),
 });
 
+const TmdbMovieDetailSchema = z.object({
+  id: z.number().int().positive(),
+  title: z.string().min(1),
+  overview: z.string().default(''),
+  poster_path: z.string().nullable().default(null),
+  backdrop_path: z.string().nullable().default(null),
+  release_date: z.string().default(''),
+  vote_average: z.number().min(0).max(10).default(0),
+  tagline: z.string().nullable().optional(),
+  runtime: z.number().int().nonnegative().nullable().default(null),
+  genres: z.array(GenreSchema).default([]),
+  original_language: z.string().default('en'),
+  vote_count: z.number().int().nonnegative().default(0),
+});
+
 const TmdbDiscoverResponseSchema = z.object({
   page: z.number().int().positive(),
   total_pages: z.number().int().nonnegative(),
@@ -31,6 +47,19 @@ const TmdbDiscoverResponseSchema = z.object({
 const TmdbGenresResponseSchema = z.object({
   genres: z.array(GenreSchema),
 });
+
+function mapTmdbMovieSummary(item: z.infer<typeof TmdbMovieSchema>): MovieSummary {
+  return {
+    id: item.id,
+    title: item.title,
+    overview: item.overview,
+    posterPath: item.poster_path,
+    backdropPath: item.backdrop_path,
+    releaseDate: item.release_date,
+    voteAverage: item.vote_average,
+    genreIds: item.genre_ids,
+  };
+}
 
 /**
  * Interleaves movies across their primary genre bucket using round-robin
@@ -77,6 +106,8 @@ export function diversifyMoviesByGenre(movies: MovieSummary[], page: number): Mo
 export interface TmdbClient {
   fetchCatalogPage(page: number): Promise<CatalogResponse>;
   fetchGenres(): Promise<GenresResponse>;
+  fetchMovieDetail(movieId: number): Promise<MovieDetail>;
+  fetchMovieRecommendations(movieId: number, limit?: number): Promise<MovieSummary[]>;
 }
 
 export function createTmdbClient(
@@ -106,6 +137,11 @@ export function createTmdbClient(
       if (response.status === 401) {
         throw new HTTPException(502, {
           message: 'Upstream TMDB authentication failed.',
+        });
+      }
+      if (response.status === 404) {
+        throw new HTTPException(404, {
+          message: 'Requested TMDB resource was not found.',
         });
       }
       if (response.status === 429) {
@@ -138,16 +174,7 @@ export function createTmdbClient(
         TmdbDiscoverResponseSchema,
       );
 
-      const mapped: MovieSummary[] = raw.results.map((item) => ({
-        id: item.id,
-        title: item.title,
-        overview: item.overview,
-        posterPath: item.poster_path,
-        backdropPath: item.backdrop_path,
-        releaseDate: item.release_date,
-        voteAverage: item.vote_average,
-        genreIds: item.genre_ids,
-      }));
+      const mapped = raw.results.map(mapTmdbMovieSummary);
 
       return {
         page: raw.page,
@@ -164,6 +191,35 @@ export function createTmdbClient(
         genres: raw.genres,
         source: 'tmdb',
       };
+    },
+
+    async fetchMovieDetail(movieId: number): Promise<MovieDetail> {
+      const raw = await requestTmdb(`/movie/${movieId}?language=en-US`, TmdbMovieDetailSchema);
+
+      return {
+        id: raw.id,
+        title: raw.title,
+        overview: raw.overview,
+        posterPath: raw.poster_path,
+        backdropPath: raw.backdrop_path,
+        releaseDate: raw.release_date,
+        voteAverage: raw.vote_average,
+        genreIds: raw.genres.map((genre) => genre.id),
+        tagline: raw.tagline?.trim() ? raw.tagline : undefined,
+        runtime: raw.runtime,
+        genres: raw.genres,
+        originalLanguage: raw.original_language,
+        voteCount: raw.vote_count,
+      };
+    },
+
+    async fetchMovieRecommendations(movieId: number, limit = 10): Promise<MovieSummary[]> {
+      const raw = await requestTmdb(
+        `/movie/${movieId}/recommendations?language=en-US&page=1`,
+        TmdbDiscoverResponseSchema,
+      );
+
+      return raw.results.slice(0, Math.max(1, limit)).map(mapTmdbMovieSummary);
     },
   };
 }

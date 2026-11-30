@@ -1,57 +1,107 @@
-import { MessageSquare, Sparkles } from 'lucide-react';
+import { AlertCircle, RefreshCw } from 'lucide-react';
+import { useEffect } from 'react';
 import { useParams } from 'react-router-dom';
+import { useCatalog } from '../catalog/hooks/useCatalog';
+import { ChatPanel } from './components/ChatPanel';
+import { MovieHero } from './components/MovieHero';
+import { RecommendationsRail } from './components/RecommendationsRail';
+import { useMovieDetail, useMovieRecommendations } from './hooks/useMovieDetails';
+import { getLastViewedMovieId, setLastViewedMovieId } from './utils/lastViewedMovie';
+
+function parseMovieId(rawId: string | undefined): number | null {
+  if (!rawId) {
+    return null;
+  }
+  const parsed = Number.parseInt(rawId, 10);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
+}
 
 export function RecommendationsPage() {
-  const { movieId } = useParams<{ movieId?: string }>();
+  const { movieId: rawMovieId } = useParams<{ movieId?: string }>();
+  const urlMovieId = parseMovieId(rawMovieId);
+  const storedMovieId = urlMovieId === null ? getLastViewedMovieId() : null;
+
+  const needsCatalogFallback = urlMovieId === null && storedMovieId === null;
+  const fallbackCatalogQuery = useCatalog(1, { enabled: needsCatalogFallback });
+  const fallbackMovieId = needsCatalogFallback
+    ? (fallbackCatalogQuery.data?.results[0]?.id ?? null)
+    : null;
+
+  const activeMovieId = urlMovieId ?? storedMovieId ?? fallbackMovieId;
+
+  useEffect(() => {
+    if (activeMovieId !== null) {
+      setLastViewedMovieId(activeMovieId);
+    }
+  }, [activeMovieId]);
+
+  const detailQuery = useMovieDetail(activeMovieId);
+  const recommendationsQuery = useMovieRecommendations(activeMovieId);
+
+  const isResolvingMovie = needsCatalogFallback && fallbackCatalogQuery.isPending;
 
   return (
     <div className="space-y-8">
-      <section className="rounded-xl border border-flux-border bg-flux-surface p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2 font-mono text-xs uppercase tracking-wider text-flux-magenta">
-            <Sparkles className="h-3.5 w-3.5" />
-            Movie Focus &amp; Details
+      {isResolvingMovie || detailQuery.isPending ? (
+        <section
+          aria-label="Loading movie details"
+          className="rounded-xl border border-flux-border bg-flux-surface p-8"
+        >
+          <div className="grid gap-6 md:grid-cols-[220px_1fr]">
+            <div className="mx-auto aspect-[2/3] w-44 animate-pulse rounded-xl bg-flux-dark-gray/70 md:mx-0 md:w-full" />
+            <div className="space-y-4">
+              <div className="h-9 w-2/3 animate-pulse rounded bg-flux-dark-gray" />
+              <div className="h-4 w-1/2 animate-pulse rounded bg-flux-dark-gray/70" />
+              <div className="h-24 w-full animate-pulse rounded bg-flux-dark-gray/60" />
+            </div>
           </div>
-          {movieId && (
-            <span className="rounded-full border border-flux-magenta/40 bg-flux-wine/40 px-3 py-1 font-mono text-xs text-flux-white">
-              Selected Movie ID: #{movieId}
-            </span>
-          )}
-        </div>
-        <h1 className="mt-2 text-3xl font-bold tracking-tight text-flux-white">
-          Recommendations &amp; Movie Details
-        </h1>
-        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-flux-muted">
-          Select a movie from Catalog (or open this view directly with the featured fallback) to
-          inspect metadata, synopsis, genres, and ML-driven recommendations.
-        </p>
-      </section>
+        </section>
+      ) : detailQuery.isError ? (
+        <section
+          role="alert"
+          className="flex flex-col items-start justify-between gap-4 rounded-xl border border-flux-error/40 bg-flux-surface p-6 sm:flex-row sm:items-center"
+        >
+          <div className="flex items-start gap-3">
+            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-flux-error" />
+            <div>
+              <h1 className="text-base font-semibold text-flux-white">
+                Unable to load movie details
+              </h1>
+              <p className="mt-1 text-sm text-flux-muted">
+                Check that the Worker BFF is running and the requested movie ID is valid.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => void detailQuery.refetch()}
+            className="inline-flex items-center gap-2 rounded-lg bg-flux-wine px-4 py-2 text-sm font-semibold text-flux-white transition-colors hover:bg-flux-hover"
+          >
+            <RefreshCw className="h-4 w-4" />
+            <span>Retry</span>
+          </button>
+        </section>
+      ) : detailQuery.data ? (
+        <MovieHero movie={detailQuery.data} />
+      ) : (
+        <section className="rounded-xl border border-flux-border bg-flux-surface p-8 text-sm text-flux-muted">
+          No featured movie is available yet. Open Catalog to pick a title.
+        </section>
+      )}
 
-      <section className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-flux-white">Recommended Next (Top 10 Rail)</h2>
-          <span className="font-mono text-xs text-flux-muted">
-            Phase 3 • /api/movies/:id/recommendations
-          </span>
-        </div>
-        <div className="rounded-xl border border-dashed border-flux-border bg-flux-surface/60 p-6 text-sm text-flux-muted">
-          Horizontal 10-movie recommendation rail will render here once Phase 3 connects the BFF
-          recommendation port.
-        </div>
-      </section>
+      <RecommendationsRail
+        movies={recommendationsQuery.data?.results ?? []}
+        provider={recommendationsQuery.data?.provider}
+        isPending={isResolvingMovie || recommendationsQuery.isPending}
+        isError={recommendationsQuery.isError}
+        onRetry={() => void recommendationsQuery.refetch()}
+      />
 
-      <section className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="flex items-center gap-2 text-lg font-semibold text-flux-white">
-            <MessageSquare className="h-4 w-4 text-flux-magenta" />
-            AI Discovery Chat
-          </h2>
-          <span className="font-mono text-xs text-flux-muted">Phase 3 • /api/chat</span>
-        </div>
-        <div className="rounded-xl border border-dashed border-flux-border bg-flux-surface/60 p-6 text-sm text-flux-muted">
-          Conversational movie assistant window backed by the ChatProvider port.
-        </div>
-      </section>
+      <ChatPanel
+        key={activeMovieId ?? 'catalog'}
+        movieId={activeMovieId}
+        movieTitle={detailQuery.data?.title}
+      />
     </div>
   );
 }
