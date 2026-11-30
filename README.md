@@ -26,7 +26,11 @@ Portfolio web application designed to showcase **Machine Learning (ML)** and **S
    cp backend/.dev.vars.example backend/.dev.vars
    ```
    Add your `TMDB_READ_TOKEN` inside `backend/.dev.vars` (gitignored).
-3. Run the backend Worker BFF and frontend dev server in separate terminals:
+3. Initialize the local Cloudflare D1 (SQLite) database:
+   ```bash
+   pnpm db:migrate:local
+   ```
+4. Run the backend Worker BFF and frontend dev server in separate terminals:
    ```bash
    pnpm dev:backend
    pnpm dev:frontend

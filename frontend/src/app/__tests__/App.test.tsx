@@ -75,6 +75,19 @@ describe('App navigation shell', () => {
       provider: 'tmdb',
       results: [],
     });
+    vi.spyOn(apiClient, 'fetchUserSettings').mockResolvedValue({
+      profile: {
+        email: 'alex@ml-movie.dev',
+        displayName: 'Alex Rivers',
+        preferredLanguage: 'en-US',
+        bio: '',
+        createdAt: '2026-11-30T16:00:00.000Z',
+        updatedAt: '2026-11-30T16:00:00.000Z',
+      },
+      watchlist: [],
+      favorites: [],
+      reviews: [],
+    });
 
     const user = userEvent.setup();
     renderApp('/');

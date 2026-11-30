@@ -1,7 +1,14 @@
 import { AlertCircle, RefreshCw } from 'lucide-react';
 import { useEffect } from 'react';
 import { useParams } from 'react-router-dom';
+import type { MovieListType } from '@ml-movie/contracts';
 import { useCatalog } from '../catalog/hooks/useCatalog';
+import {
+  useAddMovieListItem,
+  useRemoveMovieListItem,
+  useUpsertUserReview,
+  useUserSettings,
+} from '../settings/hooks/useUserSettings';
 import { ChatPanel } from './components/ChatPanel';
 import { MovieHero } from './components/MovieHero';
 import { RecommendationsRail } from './components/RecommendationsRail';
@@ -37,8 +44,55 @@ export function RecommendationsPage() {
 
   const detailQuery = useMovieDetail(activeMovieId);
   const recommendationsQuery = useMovieRecommendations(activeMovieId);
+  const userSettingsQuery = useUserSettings();
+  const addListMutation = useAddMovieListItem();
+  const removeListMutation = useRemoveMovieListItem();
+  const upsertReviewMutation = useUpsertUserReview();
 
   const isResolvingMovie = needsCatalogFallback && fallbackCatalogQuery.isPending;
+
+  const focusedMovie = detailQuery.data;
+  const isInWatchlist = Boolean(
+    focusedMovie &&
+    userSettingsQuery.data?.watchlist.some((item) => item.movieId === focusedMovie.id),
+  );
+  const isFavorite = Boolean(
+    focusedMovie &&
+    userSettingsQuery.data?.favorites.some((item) => item.movieId === focusedMovie.id),
+  );
+  const existingReview = focusedMovie
+    ? userSettingsQuery.data?.reviews.find((review) => review.movieId === focusedMovie.id)
+    : undefined;
+
+  async function handleToggleList(listType: MovieListType, currentlyPresent: boolean) {
+    if (!focusedMovie) {
+      return;
+    }
+    if (currentlyPresent) {
+      await removeListMutation.mutateAsync({ listType, movieId: focusedMovie.id });
+      return;
+    }
+    await addListMutation.mutateAsync({
+      movieId: focusedMovie.id,
+      movieTitle: focusedMovie.title,
+      posterPath: focusedMovie.posterPath,
+      releaseYear: focusedMovie.releaseDate ? focusedMovie.releaseDate.slice(0, 4) : '',
+      listType,
+    });
+  }
+
+  async function handleSaveReview(input: { rating: number; reviewText: string }) {
+    if (!focusedMovie) {
+      return;
+    }
+    await upsertReviewMutation.mutateAsync({
+      movieId: focusedMovie.id,
+      movieTitle: focusedMovie.title,
+      posterPath: focusedMovie.posterPath,
+      rating: input.rating,
+      reviewText: input.reviewText,
+    });
+  }
 
   return (
     <div className="space-y-8">
@@ -81,8 +135,19 @@ export function RecommendationsPage() {
             <span>Retry</span>
           </button>
         </section>
-      ) : detailQuery.data ? (
-        <MovieHero movie={detailQuery.data} />
+      ) : focusedMovie ? (
+        <MovieHero
+          key={`hero-${focusedMovie.id}`}
+          movie={focusedMovie}
+          isInWatchlist={isInWatchlist}
+          isFavorite={isFavorite}
+          existingReview={existingReview}
+          isMutatingList={addListMutation.isPending || removeListMutation.isPending}
+          isSavingReview={upsertReviewMutation.isPending}
+          onToggleWatchlist={() => void handleToggleList('watchlist', isInWatchlist)}
+          onToggleFavorite={() => void handleToggleList('favorite', isFavorite)}
+          onSaveReview={handleSaveReview}
+        />
       ) : (
         <section className="rounded-xl border border-flux-border bg-flux-surface p-8 text-sm text-flux-muted">
           No featured movie is available yet. Open Catalog to pick a title.
@@ -98,9 +163,9 @@ export function RecommendationsPage() {
       />
 
       <ChatPanel
-        key={activeMovieId ?? 'catalog'}
+        key={`chat-${activeMovieId ?? 'catalog'}`}
         movieId={activeMovieId}
-        movieTitle={detailQuery.data?.title}
+        movieTitle={focusedMovie?.title}
       />
     </div>
   );

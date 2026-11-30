@@ -113,6 +113,19 @@ describe('CatalogPage', () => {
       provider: 'tmdb',
       results: [],
     });
+    vi.spyOn(apiClient, 'fetchUserSettings').mockResolvedValue({
+      profile: {
+        email: 'alex@ml-movie.dev',
+        displayName: 'Alex Rivers',
+        preferredLanguage: 'en-US',
+        bio: '',
+        createdAt: '2026-11-30T16:00:00.000Z',
+        updatedAt: '2026-11-30T16:00:00.000Z',
+      },
+      watchlist: [],
+      favorites: [],
+      reviews: [],
+    });
 
     await user.click(screen.getByRole('link', { name: /Blade Runner 2049/i }));
     expect(await screen.findByText(/Focused Title • #335984/i)).toBeInTheDocument();

@@ -5,13 +5,25 @@ import {
   HealthResponseSchema,
   MovieDetailSchema,
   RecommendationsResponseSchema,
+  UserMovieListItemSchema,
+  UserProfileSchema,
+  UserReviewSchema,
+  UserSettingsSummarySchema,
+  type AddUserMovieListItemRequest,
   type CatalogResponse,
   type ChatRequest,
   type ChatResponse,
   type GenresResponse,
   type HealthResponse,
   type MovieDetail,
+  type MovieListType,
   type RecommendationsResponse,
+  type UpdateUserProfileRequest,
+  type UpsertUserReviewRequest,
+  type UserMovieListItem,
+  type UserProfile,
+  type UserReview,
+  type UserSettingsSummary,
 } from '@ml-movie/contracts';
 
 const TMDB_IMAGE_BASE_URL = 'https://image.tmdb.org/t/p';
@@ -36,6 +48,13 @@ async function fetchJson<T>(
 
   const data: unknown = await response.json();
   return parse(data);
+}
+
+function parseDeleteResult(raw: unknown): { deleted: boolean } {
+  if (typeof raw === 'object' && raw !== null && 'deleted' in raw) {
+    return { deleted: Boolean((raw as { deleted: unknown }).deleted) };
+  }
+  return { deleted: false };
 }
 
 export function fetchHealth(): Promise<HealthResponse> {
@@ -77,6 +96,71 @@ export function sendChatMessage(payload: ChatRequest): Promise<ChatResponse> {
       'Content-Type': 'application/json',
     },
     body: JSON.stringify(payload),
+  });
+}
+
+export function fetchUserSettings(): Promise<UserSettingsSummary> {
+  return fetchJson(
+    '/api/user/settings',
+    (raw) => UserSettingsSummarySchema.parse(raw),
+    'User settings request',
+  );
+}
+
+export function updateUserProfile(payload: UpdateUserProfileRequest): Promise<UserProfile> {
+  return fetchJson('/api/user/profile', (raw) => UserProfileSchema.parse(raw), 'Profile update', {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(payload),
+  });
+}
+
+export function addUserMovieListItem(
+  payload: AddUserMovieListItemRequest,
+): Promise<UserMovieListItem> {
+  return fetchJson(
+    '/api/user/lists',
+    (raw) => UserMovieListItemSchema.parse(raw),
+    'Add list item',
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export function removeUserMovieListItem(
+  listType: MovieListType,
+  movieId: number,
+): Promise<{ deleted: boolean }> {
+  return fetchJson(
+    `/api/user/lists/${listType}/${movieId}`,
+    parseDeleteResult,
+    'Remove list item',
+    {
+      method: 'DELETE',
+    },
+  );
+}
+
+export function upsertUserReview(payload: UpsertUserReviewRequest): Promise<UserReview> {
+  return fetchJson('/api/user/reviews', (raw) => UserReviewSchema.parse(raw), 'Save review', {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(payload),
+  });
+}
+
+export function deleteUserReview(movieId: number): Promise<{ deleted: boolean }> {
+  return fetchJson(`/api/user/reviews/${movieId}`, parseDeleteResult, 'Delete review', {
+    method: 'DELETE',
   });
 }
 

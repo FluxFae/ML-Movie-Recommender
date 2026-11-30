@@ -31,6 +31,19 @@ describe('RecommendationsPage', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     window.sessionStorage.clear();
+    vi.spyOn(apiClient, 'fetchUserSettings').mockResolvedValue({
+      profile: {
+        email: 'alex@ml-movie.dev',
+        displayName: 'Alex Rivers',
+        preferredLanguage: 'en-US',
+        bio: '',
+        createdAt: '2026-11-30T16:00:00.000Z',
+        updatedAt: '2026-11-30T16:00:00.000Z',
+      },
+      watchlist: [],
+      favorites: [],
+      reviews: [],
+    });
   });
 
   it('renders focused movie details, horizontal recommendations rail, and navigates between recommended titles', async () => {
@@ -202,5 +215,81 @@ describe('RecommendationsPage', () => {
         ]),
       }),
     );
+  });
+
+  it('adds focused movie to watchlist and saves a review from MovieHero', async () => {
+    vi.spyOn(apiClient, 'fetchMovieDetail').mockResolvedValue({
+      id: 693134,
+      title: 'Dune: Part Two',
+      overview: 'Paul Atreides unites with Chani.',
+      posterPath: '/dune.jpg',
+      backdropPath: null,
+      releaseDate: '2024-02-27',
+      voteAverage: 8.3,
+      genreIds: [878],
+      runtime: 166,
+      genres: [{ id: 878, name: 'Science Fiction' }],
+      originalLanguage: 'en',
+      voteCount: 5400,
+    });
+
+    vi.spyOn(apiClient, 'fetchMovieRecommendations').mockResolvedValue({
+      movieId: 693134,
+      provider: 'tmdb',
+      results: [],
+    });
+
+    const addListSpy = vi.spyOn(apiClient, 'addUserMovieListItem').mockResolvedValue({
+      id: 1,
+      movieId: 693134,
+      movieTitle: 'Dune: Part Two',
+      posterPath: '/dune.jpg',
+      releaseYear: '2024',
+      listType: 'watchlist',
+      createdAt: '2026-11-30T16:10:00.000Z',
+    });
+
+    const saveReviewSpy = vi.spyOn(apiClient, 'upsertUserReview').mockResolvedValue({
+      id: 2,
+      movieId: 693134,
+      movieTitle: 'Dune: Part Two',
+      posterPath: '/dune.jpg',
+      rating: 9,
+      reviewText: 'Stunning visual craft.',
+      sentimentLabel: null,
+      sentimentScore: null,
+      sentimentModel: null,
+      createdAt: '2026-11-30T16:10:00.000Z',
+      updatedAt: '2026-11-30T16:10:00.000Z',
+    });
+
+    const user = userEvent.setup();
+    renderRecommendations('/recommendations/693134');
+
+    expect(
+      await screen.findByRole('heading', { name: 'Dune: Part Two', level: 1 }),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Add to Watchlist/i }));
+    expect(addListSpy).toHaveBeenCalledWith({
+      movieId: 693134,
+      movieTitle: 'Dune: Part Two',
+      posterPath: '/dune.jpg',
+      releaseYear: '2024',
+      listType: 'watchlist',
+    });
+
+    await user.click(screen.getByRole('button', { name: /Write Review/i }));
+    const reviewInput = screen.getByLabelText(/Your movie review/i);
+    await user.type(reviewInput, 'Stunning visual craft.');
+    await user.click(screen.getByRole('button', { name: /Save Review/i }));
+
+    expect(saveReviewSpy).toHaveBeenCalledWith({
+      movieId: 693134,
+      movieTitle: 'Dune: Part Two',
+      posterPath: '/dune.jpg',
+      rating: 8,
+      reviewText: 'Stunning visual craft.',
+    });
   });
 });
