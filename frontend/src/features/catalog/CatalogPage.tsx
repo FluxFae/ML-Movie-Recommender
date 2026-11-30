@@ -1,6 +1,7 @@
-import { AlertCircle, BrainCircuit, Database, Film, RefreshCw } from 'lucide-react';
+import { AlertCircle, BrainCircuit, Database, RefreshCw } from 'lucide-react';
 import { useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import heroBannerImage from '../../assets/Gemini_Generated_Image_Hero.jpg';
 import { MovieCard } from './components/MovieCard';
 import { Pagination } from './components/Pagination';
 import { useCatalog, useGenres } from './hooks/useCatalog';
@@ -52,8 +53,8 @@ export function CatalogPage() {
 
   return (
     <div className="space-y-8">
-      <section className="relative overflow-hidden rounded-xl border border-flux-border bg-flux-surface p-8 shadow-[0_6px_20px_rgba(107,31,63,0.12)]">
-        <div className="grid gap-6 md:grid-cols-[1.5fr_1fr] md:items-center">
+      <section className="relative overflow-hidden rounded-xl border border-flux-border bg-flux-surface p-6 shadow-[0_6px_20px_rgba(107,31,63,0.12)] md:p-8">
+        <div className="grid gap-6 lg:grid-cols-[1.05fr_1.35fr] lg:items-center">
           <div className="space-y-4">
             <span className="inline-flex items-center gap-2 rounded-full border border-flux-magenta/40 bg-flux-wine/40 px-3 py-1 font-mono text-xs uppercase tracking-wider text-flux-magenta">
               <BrainCircuit className="h-3.5 w-3.5" />
@@ -67,14 +68,16 @@ export function CatalogPage() {
             </p>
           </div>
 
-          <div className="flex aspect-video items-center justify-center rounded-lg border border-dashed border-flux-border bg-flux-charcoal/80 p-6 text-center">
-            <div className="space-y-2">
-              <Film className="mx-auto h-8 w-8 text-flux-magenta" />
-              <p className="text-sm font-semibold text-flux-white">Hero Banner Slot</p>
-              <p className="font-mono text-xs text-flux-muted">
-                Custom artwork ready to plug in here
-              </p>
-            </div>
+          <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-flux-border bg-flux-charcoal shadow-[0_8px_24px_rgba(0,0,0,0.35)]">
+            <img
+              src={heroBannerImage}
+              alt="ML Movie AI recommendation showcase"
+              className="h-full w-full object-cover"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-flux-charcoal/40 via-transparent to-flux-wine/15"
+            />
           </div>
         </div>
       </section>

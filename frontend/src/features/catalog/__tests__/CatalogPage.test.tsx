@@ -81,6 +81,9 @@ describe('CatalogPage', () => {
     renderCatalog('/');
 
     expect(await screen.findByText('Dune: Part Two')).toBeInTheDocument();
+    expect(
+      screen.getByRole('img', { name: 'ML Movie AI recommendation showcase' }),
+    ).toBeInTheDocument();
     expect(screen.getByText('Science Fiction')).toBeInTheDocument();
     expect(screen.getByText('8.3')).toBeInTheDocument();
     expect(screen.getByText('TMDB Live')).toBeInTheDocument();
