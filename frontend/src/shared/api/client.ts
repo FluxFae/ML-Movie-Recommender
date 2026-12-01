@@ -5,6 +5,7 @@ import {
   HealthResponseSchema,
   MovieDetailSchema,
   RecommendationsResponseSchema,
+  SentimentAnalyzeResponseSchema,
   UserMovieListItemSchema,
   UserProfileSchema,
   UserReviewSchema,
@@ -18,6 +19,8 @@ import {
   type MovieDetail,
   type MovieListType,
   type RecommendationsResponse,
+  type SentimentAnalyzeRequest,
+  type SentimentAnalyzeResponse,
   type UpdateUserProfileRequest,
   type UpsertUserReviewRequest,
   type UserMovieListItem,
@@ -162,6 +165,23 @@ export function deleteUserReview(movieId: number): Promise<{ deleted: boolean }>
   return fetchJson(`/api/user/reviews/${movieId}`, parseDeleteResult, 'Delete review', {
     method: 'DELETE',
   });
+}
+
+export function analyzeReviewSentiment(
+  payload: SentimentAnalyzeRequest,
+): Promise<SentimentAnalyzeResponse> {
+  return fetchJson(
+    '/api/sentiment/analyze',
+    (raw) => SentimentAnalyzeResponseSchema.parse(raw),
+    'Sentiment analysis',
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    },
+  );
 }
 
 export function getTmdbImageUrl(

@@ -10,7 +10,6 @@ import {
   Sparkles,
   Star,
 } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import type { MovieDetail, UserReview } from '@ml-movie/contracts';
 import { getTmdbImageUrl } from '../../../shared/api/client';
@@ -21,10 +20,8 @@ interface MovieHeroProps {
   isFavorite?: boolean;
   existingReview?: UserReview;
   isMutatingList?: boolean;
-  isSavingReview?: boolean;
   onToggleWatchlist?: () => void;
   onToggleFavorite?: () => void;
-  onSaveReview?: (input: { rating: number; reviewText: string }) => Promise<void>;
 }
 
 function formatRuntime(minutes: number | null): string {
@@ -45,35 +42,12 @@ export function MovieHero({
   isFavorite = false,
   existingReview,
   isMutatingList = false,
-  isSavingReview = false,
   onToggleWatchlist,
   onToggleFavorite,
-  onSaveReview,
 }: MovieHeroProps) {
-  const [isReviewOpen, setIsReviewOpen] = useState(false);
-  const [rating, setRating] = useState(existingReview?.rating ?? 8);
-  const [reviewText, setReviewText] = useState(existingReview?.reviewText ?? '');
-
   const posterUrl = getTmdbImageUrl(movie.posterPath, 'w500');
   const backdropUrl = getTmdbImageUrl(movie.backdropPath, 'w780');
   const releaseYear = movie.releaseDate ? movie.releaseDate.slice(0, 4) : 'N/A';
-
-  function handleOpenReview() {
-    if (!isReviewOpen) {
-      setRating(existingReview?.rating ?? 8);
-      setReviewText(existingReview?.reviewText ?? '');
-    }
-    setIsReviewOpen((prev) => !prev);
-  }
-
-  async function handleReviewSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!onSaveReview || !reviewText.trim()) {
-      return;
-    }
-    await onSaveReview({ rating, reviewText: reviewText.trim() });
-    setIsReviewOpen(false);
-  }
 
   return (
     <section className="relative overflow-hidden rounded-xl border border-flux-border bg-flux-surface shadow-[0_6px_20px_rgba(107,31,63,0.16)]">
@@ -173,109 +147,47 @@ export function MovieHero({
               {movie.overview || 'No synopsis available for this title.'}
             </p>
 
-            {(onToggleWatchlist || onToggleFavorite || onSaveReview) && (
-              <div className="flex flex-wrap gap-3 pt-1">
-                {onToggleWatchlist && (
-                  <button
-                    type="button"
-                    disabled={isMutatingList}
-                    onClick={onToggleWatchlist}
-                    className={`inline-flex items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-semibold transition-colors disabled:opacity-50 ${
-                      isInWatchlist
-                        ? 'border-flux-magenta bg-flux-wine text-flux-white'
-                        : 'border-flux-border bg-flux-charcoal/80 text-flux-white hover:border-flux-magenta/70'
-                    }`}
-                  >
-                    <Bookmark className="h-3.5 w-3.5" />
-                    <span>{isInWatchlist ? 'In Watchlist' : 'Add to Watchlist'}</span>
-                  </button>
-                )}
+            <div className="flex flex-wrap gap-3 pt-1">
+              {onToggleWatchlist && (
+                <button
+                  type="button"
+                  disabled={isMutatingList}
+                  onClick={onToggleWatchlist}
+                  className={`inline-flex items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-semibold transition-colors disabled:opacity-50 ${
+                    isInWatchlist
+                      ? 'border-flux-magenta bg-flux-wine text-flux-white'
+                      : 'border-flux-border bg-flux-charcoal/80 text-flux-white hover:border-flux-magenta/70'
+                  }`}
+                >
+                  <Bookmark className="h-3.5 w-3.5" />
+                  <span>{isInWatchlist ? 'In Watchlist' : 'Add to Watchlist'}</span>
+                </button>
+              )}
 
-                {onToggleFavorite && (
-                  <button
-                    type="button"
-                    disabled={isMutatingList}
-                    onClick={onToggleFavorite}
-                    className={`inline-flex items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-semibold transition-colors disabled:opacity-50 ${
-                      isFavorite
-                        ? 'border-flux-magenta bg-flux-wine text-flux-white'
-                        : 'border-flux-border bg-flux-charcoal/80 text-flux-white hover:border-flux-magenta/70'
-                    }`}
-                  >
-                    <Heart className="h-3.5 w-3.5" />
-                    <span>{isFavorite ? 'Favorited' : 'Add to Favorites'}</span>
-                  </button>
-                )}
+              {onToggleFavorite && (
+                <button
+                  type="button"
+                  disabled={isMutatingList}
+                  onClick={onToggleFavorite}
+                  className={`inline-flex items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-semibold transition-colors disabled:opacity-50 ${
+                    isFavorite
+                      ? 'border-flux-magenta bg-flux-wine text-flux-white'
+                      : 'border-flux-border bg-flux-charcoal/80 text-flux-white hover:border-flux-magenta/70'
+                  }`}
+                >
+                  <Heart className="h-3.5 w-3.5" />
+                  <span>{isFavorite ? 'Favorited' : 'Add to Favorites'}</span>
+                </button>
+              )}
 
-                {onSaveReview && (
-                  <button
-                    type="button"
-                    onClick={handleOpenReview}
-                    className="inline-flex items-center gap-2 rounded-lg border border-flux-border bg-flux-charcoal/80 px-3.5 py-2 text-xs font-semibold text-flux-white transition-colors hover:border-flux-magenta/70"
-                  >
-                    <MessageSquarePlus className="h-3.5 w-3.5 text-flux-magenta" />
-                    <span>{existingReview ? 'Edit Review' : 'Write Review'}</span>
-                  </button>
-                )}
-              </div>
-            )}
-
-            {isReviewOpen && onSaveReview && (
-              <form
-                onSubmit={handleReviewSubmit}
-                className="space-y-3 rounded-xl border border-flux-border bg-flux-charcoal/90 p-4"
+              <Link
+                to={`/reviews/${movie.id}`}
+                className="inline-flex items-center gap-2 rounded-lg border border-flux-border bg-flux-charcoal/80 px-3.5 py-2 text-xs font-semibold text-flux-white transition-colors hover:border-flux-magenta/70"
               >
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <label
-                    htmlFor="movie-review-rating"
-                    className="font-mono text-xs uppercase tracking-wider text-flux-muted"
-                  >
-                    Your Rating (0.5 – 10)
-                  </label>
-                  <input
-                    id="movie-review-rating"
-                    type="number"
-                    min={0.5}
-                    max={10}
-                    step={0.5}
-                    value={rating}
-                    onChange={(event) => setRating(Number(event.target.value))}
-                    className="w-24 rounded-lg border border-flux-border bg-flux-surface px-3 py-1.5 font-mono text-sm text-flux-white focus:border-flux-magenta focus:outline-none"
-                  />
-                </div>
-
-                <label htmlFor="movie-review-text" className="sr-only">
-                  Your movie review
-                </label>
-                <textarea
-                  id="movie-review-text"
-                  rows={3}
-                  required
-                  maxLength={2000}
-                  value={reviewText}
-                  onChange={(event) => setReviewText(event.target.value)}
-                  placeholder="Share your thoughts on pacing, cinematography, or score..."
-                  className="w-full rounded-lg border border-flux-border bg-flux-surface px-3.5 py-2.5 text-sm text-flux-white placeholder:text-flux-muted focus:border-flux-magenta focus:outline-none"
-                />
-
-                <div className="flex justify-end gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setIsReviewOpen(false)}
-                    className="rounded-lg border border-flux-border px-3.5 py-2 text-xs font-semibold text-flux-muted hover:text-flux-white"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={!reviewText.trim() || isSavingReview}
-                    className="rounded-lg bg-flux-wine px-4 py-2 text-xs font-semibold text-flux-white hover:bg-flux-hover disabled:opacity-50"
-                  >
-                    {isSavingReview ? 'Saving...' : 'Save Review'}
-                  </button>
-                </div>
-              </form>
-            )}
+                <MessageSquarePlus className="h-3.5 w-3.5 text-flux-magenta" />
+                <span>{existingReview ? 'Edit Review' : 'Write Review'}</span>
+              </Link>
+            </div>
           </div>
         </div>
       </div>

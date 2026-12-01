@@ -106,9 +106,9 @@ function createInMemoryUserRepository(): UserRepository {
         posterPath: input.posterPath ?? null,
         rating: input.rating,
         reviewText: input.reviewText,
-        sentimentLabel: null,
-        sentimentScore: null,
-        sentimentModel: null,
+        sentimentLabel: input.sentimentLabel ?? null,
+        sentimentScore: input.sentimentScore ?? null,
+        sentimentModel: input.sentimentModel ?? null,
         createdAt:
           existingIdx >= 0 ? userReviews[existingIdx]!.createdAt : '2026-11-30T16:05:00.000Z',
         updatedAt: '2026-11-30T16:06:00.000Z',
@@ -186,12 +186,18 @@ describe('backend user settings & D1 repository', () => {
           posterPath: '/dune.jpg',
           rating: 9.0,
           reviewText: 'Stunning cinematography and sound design.',
+          sentimentLabel: 'positive',
+          sentimentScore: 0.94,
+          sentimentModel: 'acl-imdb-preview-stub',
         }),
       },
       env,
     );
     expect(reviewRes.status).toBe(200);
-    expect(UserReviewSchema.parse(await reviewRes.json()).rating).toBe(9.0);
+    const savedReview = UserReviewSchema.parse(await reviewRes.json());
+    expect(savedReview.rating).toBe(9.0);
+    expect(savedReview.sentimentLabel).toBe('positive');
+    expect(savedReview.sentimentScore).toBe(0.94);
 
     const summaryRes = await app.request('http://localhost/api/user/settings', undefined, env);
     const summary = UserSettingsSummarySchema.parse(await summaryRes.json());

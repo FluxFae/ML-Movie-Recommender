@@ -4,6 +4,8 @@ import {
   ChatRequestSchema,
   GenresResponseSchema,
   HealthResponseSchema,
+  SentimentAnalyzeRequestSchema,
+  SentimentAnalyzeResponseSchema,
   UpdateUserProfileRequestSchema,
   UpsertUserReviewRequestSchema,
   UserSettingsSummarySchema,
@@ -154,5 +156,48 @@ describe('@ml-movie/contracts schemas', () => {
         reviewText: 'Too high',
       }).success,
     ).toBe(false);
+  });
+
+  it('validates sentiment analysis request, response, and review sentiment attachment', () => {
+    const req = SentimentAnalyzeRequestSchema.parse({
+      movieId: 693134,
+      reviewText: 'Extraordinary cinematography and unforgettable score.',
+    });
+    expect(req.movieId).toBe(693134);
+
+    const res = SentimentAnalyzeResponseSchema.parse({
+      label: 'positive',
+      confidence: 0.94,
+      polarityScore: 0.94,
+      provider: 'stub',
+      modelName: 'acl-imdb-preview-stub',
+      latencyMs: 12,
+      metrics: {
+        dataset: 'ACL-IMDB (25k test split)',
+        splitSize: 25000,
+        precision: 0.9141,
+        recall: 0.902,
+        f1: 0.908,
+        accuracy: 0.9086,
+        confusionMatrix: {
+          tp: 11275,
+          fp: 1060,
+          fn: 1225,
+          tn: 11440,
+        },
+      },
+    });
+    expect(res.label).toBe('positive');
+
+    const reviewWithSentiment = UpsertUserReviewRequestSchema.parse({
+      movieId: 693134,
+      movieTitle: 'Dune: Part Two',
+      rating: 9.5,
+      reviewText: 'Extraordinary cinematography and unforgettable score.',
+      sentimentLabel: 'positive',
+      sentimentScore: 0.94,
+      sentimentModel: 'acl-imdb-preview-stub',
+    });
+    expect(reviewWithSentiment.sentimentLabel).toBe('positive');
   });
 });

@@ -78,6 +78,40 @@ export const MovieListTypeSchema = z.enum(['watchlist', 'favorite']);
 
 export const SentimentLabelSchema = z.enum(['positive', 'neutral', 'negative', 'mixed']);
 
+export const SentimentBinaryLabelSchema = z.enum(['positive', 'negative']);
+
+export const SentimentAnalyzeRequestSchema = z.object({
+  movieId: z.number().int().positive().optional(),
+  reviewText: z.string().trim().min(1).max(2000),
+});
+
+export const SentimentConfusionMatrixSchema = z.object({
+  tp: z.number().int().nonnegative(),
+  fp: z.number().int().nonnegative(),
+  fn: z.number().int().nonnegative(),
+  tn: z.number().int().nonnegative(),
+});
+
+export const SentimentModelMetricsSchema = z.object({
+  dataset: z.string().min(1),
+  splitSize: z.number().int().positive(),
+  precision: z.number().min(0).max(1),
+  recall: z.number().min(0).max(1),
+  f1: z.number().min(0).max(1),
+  accuracy: z.number().min(0).max(1),
+  confusionMatrix: SentimentConfusionMatrixSchema,
+});
+
+export const SentimentAnalyzeResponseSchema = z.object({
+  label: SentimentBinaryLabelSchema,
+  confidence: z.number().min(0.5).max(1),
+  polarityScore: z.number().min(-1).max(1),
+  provider: z.enum(['stub', 'slm']),
+  modelName: z.string().min(1),
+  latencyMs: z.number().nonnegative(),
+  metrics: SentimentModelMetricsSchema,
+});
+
 export const UserProfileSchema = z.object({
   email: z.string().email(),
   displayName: z.string().min(1).max(80),
@@ -131,6 +165,9 @@ export const UpsertUserReviewRequestSchema = z.object({
   posterPath: z.string().nullable().default(null),
   rating: z.number().min(0.5).max(10),
   reviewText: z.string().trim().min(1).max(2000),
+  sentimentLabel: SentimentLabelSchema.nullable().optional(),
+  sentimentScore: z.number().min(-1).max(1).nullable().optional(),
+  sentimentModel: z.string().trim().max(120).nullable().optional(),
 });
 
 export const UserSettingsSummarySchema = z.object({
@@ -153,6 +190,11 @@ export type ChatRequest = z.infer<typeof ChatRequestSchema>;
 export type ChatResponse = z.infer<typeof ChatResponseSchema>;
 export type MovieListType = z.infer<typeof MovieListTypeSchema>;
 export type SentimentLabel = z.infer<typeof SentimentLabelSchema>;
+export type SentimentBinaryLabel = z.infer<typeof SentimentBinaryLabelSchema>;
+export type SentimentAnalyzeRequest = z.infer<typeof SentimentAnalyzeRequestSchema>;
+export type SentimentConfusionMatrix = z.infer<typeof SentimentConfusionMatrixSchema>;
+export type SentimentModelMetrics = z.infer<typeof SentimentModelMetricsSchema>;
+export type SentimentAnalyzeResponse = z.infer<typeof SentimentAnalyzeResponseSchema>;
 export type UserProfile = z.infer<typeof UserProfileSchema>;
 export type UpdateUserProfileRequest = z.infer<typeof UpdateUserProfileRequestSchema>;
 export type UserMovieListItem = z.infer<typeof UserMovieListItemSchema>;

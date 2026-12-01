@@ -2,12 +2,14 @@ import { Hono } from 'hono';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
 import type { ChatProvider } from './ports/chat-provider.js';
 import type { RecommendationProvider } from './ports/recommendation-provider.js';
+import type { SentimentProvider } from './ports/sentiment-provider.js';
 import type { UserRepository } from './ports/user-repository.js';
 import { createCatalogRoutes } from './routes/catalog.js';
 import { createChatRoutes } from './routes/chat.js';
 import { createGenresRoutes } from './routes/genres.js';
 import { healthRoutes } from './routes/health.js';
 import { createMoviesRoutes } from './routes/movies.js';
+import { createSentimentRoutes } from './routes/sentiment.js';
 import { createUserRoutes } from './routes/user.js';
 import type { CacheLike } from './services/edge-cache.js';
 import type { TmdbClient } from './services/tmdb-client.js';
@@ -18,6 +20,7 @@ export interface AppDependencies {
   cache?: CacheLike | null;
   recommendationProviderFactory?: (client: TmdbClient) => RecommendationProvider;
   chatProvider?: ChatProvider;
+  sentimentProvider?: SentimentProvider;
   userRepository?: UserRepository;
 }
 
@@ -31,6 +34,7 @@ export function createApp(deps: AppDependencies = {}): Hono<AppEnv> {
   app.route('/api/genres', createGenresRoutes(deps));
   app.route('/api/movies', createMoviesRoutes(deps));
   app.route('/api/chat', createChatRoutes(deps));
+  app.route('/api/sentiment', createSentimentRoutes(deps));
   app.route('/api/user', createUserRoutes(deps));
 
   app.all('/api/*', notFoundHandler);

@@ -228,21 +228,26 @@ export function createD1UserRepository(db: D1Database): UserRepository {
 
     async upsertReview(email: string, input: UpsertUserReviewRequest): Promise<UserReview> {
       const normalizedEmail = await ensureUser(email);
+      const sentimentLabel = input.sentimentLabel ?? null;
+      const sentimentScore = input.sentimentScore ?? null;
+      const sentimentModel = input.sentimentModel ?? null;
 
-      // Reset sentiment fields on review edits so a future SLM run re-evaluates the updated text.
       const row = await db
         .prepare(
-          `INSERT INTO user_reviews (user_email, movie_id, movie_title, poster_path, rating, review_text)
-           VALUES (?, ?, ?, ?, ?, ?)
+          `INSERT INTO user_reviews (
+             user_email, movie_id, movie_title, poster_path, rating, review_text,
+             sentiment_label, sentiment_score, sentiment_model
+           )
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
            ON CONFLICT (user_email, movie_id)
            DO UPDATE SET
              movie_title = excluded.movie_title,
              poster_path = excluded.poster_path,
              rating = excluded.rating,
              review_text = excluded.review_text,
-             sentiment_label = NULL,
-             sentiment_score = NULL,
-             sentiment_model = NULL,
+             sentiment_label = excluded.sentiment_label,
+             sentiment_score = excluded.sentiment_score,
+             sentiment_model = excluded.sentiment_model,
              updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
            RETURNING id, movie_id, movie_title, poster_path, rating, review_text,
                      sentiment_label, sentiment_score, sentiment_model, created_at, updated_at`,
@@ -254,6 +259,9 @@ export function createD1UserRepository(db: D1Database): UserRepository {
           input.posterPath,
           input.rating,
           input.reviewText,
+          sentimentLabel,
+          sentimentScore,
+          sentimentModel,
         )
         .first<UserReviewRow>();
 

@@ -6,7 +6,6 @@ import { useCatalog, useGenres } from '../catalog/hooks/useCatalog';
 import {
   useAddMovieListItem,
   useRemoveMovieListItem,
-  useUpsertUserReview,
   useUserSettings,
 } from '../settings/hooks/useUserSettings';
 import { MovieHero } from './components/MovieHero';
@@ -48,7 +47,6 @@ export function RecommendationsPage() {
   const userSettingsQuery = useUserSettings();
   const addListMutation = useAddMovieListItem();
   const removeListMutation = useRemoveMovieListItem();
-  const upsertReviewMutation = useUpsertUserReview();
 
   const [selectedRecId, setSelectedRecId] = useState<number | null>(null);
 
@@ -102,19 +100,6 @@ export function RecommendationsPage() {
     });
   }
 
-  async function handleSaveReview(input: { rating: number; reviewText: string }) {
-    if (!focusedMovie) {
-      return;
-    }
-    await upsertReviewMutation.mutateAsync({
-      movieId: focusedMovie.id,
-      movieTitle: focusedMovie.title,
-      posterPath: focusedMovie.posterPath,
-      rating: input.rating,
-      reviewText: input.reviewText,
-    });
-  }
-
   return (
     <div className="space-y-8">
       {isResolvingMovie || detailQuery.isPending ? (
@@ -164,10 +149,8 @@ export function RecommendationsPage() {
           isFavorite={isFavorite}
           existingReview={existingReview}
           isMutatingList={addListMutation.isPending || removeListMutation.isPending}
-          isSavingReview={upsertReviewMutation.isPending}
           onToggleWatchlist={() => void handleToggleList('watchlist', isInWatchlist)}
           onToggleFavorite={() => void handleToggleList('favorite', isFavorite)}
-          onSaveReview={handleSaveReview}
         />
       ) : (
         <section className="rounded-xl border border-flux-border bg-flux-surface p-8 text-sm text-flux-muted">

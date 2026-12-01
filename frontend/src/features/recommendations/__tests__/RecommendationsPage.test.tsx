@@ -21,6 +21,7 @@ function renderRecommendations(initialEntry = '/recommendations/693134') {
         <Routes>
           <Route path="/recommendations" element={<RecommendationsPage />} />
           <Route path="/recommendations/:movieId" element={<RecommendationsPage />} />
+          <Route path="/reviews/:movieId" element={<div>Review Sentiment Route</div>} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -228,7 +229,7 @@ describe('RecommendationsPage', () => {
     expect(catalogSpy).toHaveBeenCalledWith(1);
   });
 
-  it('adds focused movie to watchlist and saves a review from MovieHero', async () => {
+  it('adds focused movie to watchlist and navigates to dedicated review sentiment page', async () => {
     vi.spyOn(apiClient, 'fetchMovieDetail').mockResolvedValue({
       id: 693134,
       title: 'Dune: Part Two',
@@ -260,20 +261,6 @@ describe('RecommendationsPage', () => {
       createdAt: '2026-11-30T16:10:00.000Z',
     });
 
-    const saveReviewSpy = vi.spyOn(apiClient, 'upsertUserReview').mockResolvedValue({
-      id: 2,
-      movieId: 693134,
-      movieTitle: 'Dune: Part Two',
-      posterPath: '/dune.jpg',
-      rating: 9,
-      reviewText: 'Stunning visual craft.',
-      sentimentLabel: null,
-      sentimentScore: null,
-      sentimentModel: null,
-      createdAt: '2026-11-30T16:10:00.000Z',
-      updatedAt: '2026-11-30T16:10:00.000Z',
-    });
-
     const user = userEvent.setup();
     renderRecommendations('/recommendations/693134');
 
@@ -290,17 +277,9 @@ describe('RecommendationsPage', () => {
       listType: 'watchlist',
     });
 
-    await user.click(screen.getByRole('button', { name: /Write Review/i }));
-    const reviewInput = screen.getByLabelText(/Your movie review/i);
-    await user.type(reviewInput, 'Stunning visual craft.');
-    await user.click(screen.getByRole('button', { name: /Save Review/i }));
-
-    expect(saveReviewSpy).toHaveBeenCalledWith({
-      movieId: 693134,
-      movieTitle: 'Dune: Part Two',
-      posterPath: '/dune.jpg',
-      rating: 8,
-      reviewText: 'Stunning visual craft.',
-    });
+    const writeReviewLink = screen.getByRole('link', { name: /Write Review/i });
+    expect(writeReviewLink).toHaveAttribute('href', '/reviews/693134');
+    await user.click(writeReviewLink);
+    expect(await screen.findByText('Review Sentiment Route')).toBeInTheDocument();
   });
 });
