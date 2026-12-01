@@ -1,16 +1,16 @@
 import { AlertCircle, RefreshCw } from 'lucide-react';
-import { useEffect } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import type { MovieListType } from '@ml-movie/contracts';
-import { useCatalog } from '../catalog/hooks/useCatalog';
+import { useCatalog, useGenres } from '../catalog/hooks/useCatalog';
 import {
   useAddMovieListItem,
   useRemoveMovieListItem,
   useUpsertUserReview,
   useUserSettings,
 } from '../settings/hooks/useUserSettings';
-import { ChatPanel } from './components/ChatPanel';
 import { MovieHero } from './components/MovieHero';
+import { RecommendationEvaluationPanel } from './components/RecommendationEvaluationPanel';
 import { RecommendationsRail } from './components/RecommendationsRail';
 import { useMovieDetail, useMovieRecommendations } from './hooks/useMovieDetails';
 import { getLastViewedMovieId, setLastViewedMovieId } from './utils/lastViewedMovie';
@@ -44,14 +44,35 @@ export function RecommendationsPage() {
 
   const detailQuery = useMovieDetail(activeMovieId);
   const recommendationsQuery = useMovieRecommendations(activeMovieId);
+  const genresQuery = useGenres();
   const userSettingsQuery = useUserSettings();
   const addListMutation = useAddMovieListItem();
   const removeListMutation = useRemoveMovieListItem();
   const upsertReviewMutation = useUpsertUserReview();
 
+  const [selectedRecId, setSelectedRecId] = useState<number | null>(null);
+
+  const genreMap = useMemo(() => {
+    const map = new Map<number, string>();
+    for (const genre of genresQuery.data?.genres ?? []) {
+      map.set(genre.id, genre.name);
+    }
+    return map;
+  }, [genresQuery.data]);
+
   const isResolvingMovie = needsCatalogFallback && fallbackCatalogQuery.isPending;
 
   const focusedMovie = detailQuery.data;
+  const recommendations = useMemo(
+    () => recommendationsQuery.data?.results ?? [],
+    [recommendationsQuery.data],
+  );
+  const matchedIndex =
+    selectedRecId !== null ? recommendations.findIndex((item) => item.id === selectedRecId) : -1;
+  const resolvedIndex = matchedIndex >= 0 ? matchedIndex : 0;
+  const selectedRecommendation = recommendations[resolvedIndex] ?? null;
+  const selectedRank = selectedRecommendation ? resolvedIndex + 1 : 0;
+
   const isInWatchlist = Boolean(
     focusedMovie &&
     userSettingsQuery.data?.watchlist.some((item) => item.movieId === focusedMovie.id),
@@ -155,18 +176,25 @@ export function RecommendationsPage() {
       )}
 
       <RecommendationsRail
-        movies={recommendationsQuery.data?.results ?? []}
+        movies={recommendations}
+        selectedMovieId={selectedRecommendation?.id ?? null}
+        onSelectMovie={(movie) => setSelectedRecId(movie.id)}
         provider={recommendationsQuery.data?.provider}
         isPending={isResolvingMovie || recommendationsQuery.isPending}
         isError={recommendationsQuery.isError}
         onRetry={() => void recommendationsQuery.refetch()}
       />
 
-      <ChatPanel
-        key={`chat-${activeMovieId ?? 'catalog'}`}
-        movieId={activeMovieId}
-        movieTitle={focusedMovie?.title}
-      />
+      {focusedMovie && (
+        <RecommendationEvaluationPanel
+          key={`eval-${focusedMovie.id}`}
+          anchorMovie={focusedMovie}
+          selectedMovie={selectedRecommendation}
+          selectedRank={selectedRank}
+          totalRecommendations={recommendations.length}
+          genreMap={genreMap}
+        />
+      )}
     </div>
   );
 }

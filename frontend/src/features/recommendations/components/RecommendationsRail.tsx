@@ -1,10 +1,11 @@
 import { AlertCircle, Cpu, Film, RefreshCw, Sparkles, Star } from 'lucide-react';
-import { Link } from 'react-router-dom';
 import type { MovieSummary } from '@ml-movie/contracts';
 import { getTmdbImageUrl } from '../../../shared/api/client';
 
 interface RecommendationsRailProps {
   movies: MovieSummary[];
+  selectedMovieId: number | null;
+  onSelectMovie: (movie: MovieSummary) => void;
   provider?: 'tmdb' | 'ml-model';
   isPending: boolean;
   isError: boolean;
@@ -13,6 +14,8 @@ interface RecommendationsRailProps {
 
 export function RecommendationsRail({
   movies,
+  selectedMovieId,
+  onSelectMovie,
   provider,
   isPending,
   isError,
@@ -29,7 +32,8 @@ export function RecommendationsRail({
             Recommended Titles
           </h2>
           <p className="text-xs text-flux-muted">
-            Top 10 related films served behind the RecommendationProvider port.
+            Top 10 related films served behind the RecommendationProvider port. Click any title to
+            inspect its Top-K evaluation below.
           </p>
         </div>
 
@@ -82,15 +86,23 @@ export function RecommendationsRail({
         </div>
       ) : (
         <div className="flex snap-x gap-4 overflow-x-auto pb-3">
-          {movies.map((movie) => {
+          {movies.map((movie, index) => {
             const posterUrl = getTmdbImageUrl(movie.posterPath, 'w342');
             const releaseYear = movie.releaseDate ? movie.releaseDate.slice(0, 4) : 'N/A';
+            const isSelected = movie.id === selectedMovieId;
+            const rank = index + 1;
 
             return (
-              <Link
+              <button
                 key={movie.id}
-                to={`/recommendations/${movie.id}`}
-                className="group w-40 shrink-0 snap-start overflow-hidden rounded-xl border border-flux-border bg-flux-surface transition-all duration-200 hover:-translate-y-0.5 hover:border-flux-magenta/70 hover:shadow-[0_6px_20px_rgba(107,31,63,0.22)]"
+                type="button"
+                aria-pressed={isSelected}
+                onClick={() => onSelectMovie(movie)}
+                className={`group w-40 shrink-0 snap-start overflow-hidden rounded-xl border text-left transition-all duration-200 ${
+                  isSelected
+                    ? 'border-flux-magenta bg-flux-wine/25 ring-2 ring-flux-magenta/40 shadow-[0_6px_20px_rgba(217,70,166,0.22)]'
+                    : 'border-flux-border bg-flux-surface hover:-translate-y-0.5 hover:border-flux-magenta/70 hover:shadow-[0_6px_20px_rgba(107,31,63,0.22)]'
+                }`}
               >
                 <div className="relative aspect-[2/3] w-full overflow-hidden bg-flux-charcoal">
                   {posterUrl ? (
@@ -107,6 +119,10 @@ export function RecommendationsRail({
                     </div>
                   )}
 
+                  <div className="absolute left-2 top-2 rounded-full border border-flux-magenta/50 bg-flux-wine/90 px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-flux-white">
+                    #{rank}
+                  </div>
+
                   <div className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-full border border-flux-border bg-flux-charcoal/90 px-2 py-0.5 font-mono text-[11px] font-medium tabular-nums text-flux-white">
                     <Star className="h-3 w-3 fill-flux-terracotta text-flux-terracotta" />
                     <span>{movie.voteAverage.toFixed(1)}</span>
@@ -114,14 +130,20 @@ export function RecommendationsRail({
                 </div>
 
                 <div className="space-y-1 p-3">
-                  <h3 className="line-clamp-1 text-xs font-semibold text-flux-white transition-colors group-hover:text-flux-magenta">
+                  <h3
+                    className={`line-clamp-1 text-xs font-semibold transition-colors ${
+                      isSelected
+                        ? 'text-flux-magenta'
+                        : 'text-flux-white group-hover:text-flux-magenta'
+                    }`}
+                  >
                     {movie.title}
                   </h3>
                   <p className="font-mono text-[11px] tabular-nums text-flux-muted">
                     {releaseYear}
                   </p>
                 </div>
-              </Link>
+              </button>
             );
           })}
         </div>
