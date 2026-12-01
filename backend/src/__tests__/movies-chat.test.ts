@@ -165,7 +165,7 @@ describe('backend movies & chat endpoints', () => {
     expect(mlPayload.provider).toBe('ml-model');
   });
 
-  it('handles POST /api/chat with stub provider and rejects invalid payloads', async () => {
+  it('handles POST /api/chat with RAG chunk retrieval and rejects invalid payloads', async () => {
     const app = createApp();
     const env = { APP_ENV: 'test' };
 
@@ -176,7 +176,8 @@ describe('backend movies & chat endpoints', () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           movieId: 693134,
-          messages: [{ role: 'user', content: 'Why should I watch this?' }],
+          topK: 5,
+          messages: [{ role: 'user', content: 'Explain the ending of Dune and Paul Atreides?' }],
         }),
       },
       env,
@@ -185,8 +186,13 @@ describe('backend movies & chat endpoints', () => {
     expect(validRes.status).toBe(200);
     const chat = ChatResponseSchema.parse(await validRes.json());
     expect(chat.provider).toBe('stub');
-    expect(chat.reply).toContain('Movie #693134');
-    expect(chat.reply).toContain('Why should I watch this?');
+    expect(chat.retrievedChunks).toHaveLength(5);
+    expect(chat.retrievedChunks[0]?.tmdbId).toBe(693134);
+    expect(chat.retrievedChunks[0]?.similarityScore).toBeGreaterThanOrEqual(
+      chat.retrievedChunks[1]?.similarityScore ?? 0,
+    );
+    expect(chat.retrieval?.joinKey).toBe('tmdb_id');
+    expect(chat.retrieval?.topK).toBe(5);
 
     const invalidPayloadRes = await app.request(
       'http://localhost/api/chat',

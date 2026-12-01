@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Film, Settings, Sparkles } from 'lucide-react';
+import { Film, MessagesSquare, Settings, Sparkles } from 'lucide-react';
 import { NavLink, Outlet } from 'react-router-dom';
 import fluxLogo from '../../assets/logo-flux.svg';
 import { fetchHealth } from '../../shared/api/client';
@@ -7,6 +7,7 @@ import { fetchHealth } from '../../shared/api/client';
 const navItems = [
   { to: '/', label: 'Catalog', icon: Film, end: true },
   { to: '/recommendations', label: 'Recommendations', icon: Sparkles, end: false },
+  { to: '/chat', label: 'Plot RAG Chat', icon: MessagesSquare, end: false },
   { to: '/settings', label: 'User Settings', icon: Settings, end: false },
 ] as const;
 

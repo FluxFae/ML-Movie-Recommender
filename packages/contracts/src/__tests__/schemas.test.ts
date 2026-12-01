@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   CatalogResponseSchema,
   ChatRequestSchema,
+  ChatResponseSchema,
   GenresResponseSchema,
   HealthResponseSchema,
   SentimentAnalyzeRequestSchema,
@@ -199,5 +200,32 @@ describe('@ml-movie/contracts schemas', () => {
       sentimentModel: 'acl-imdb-preview-stub',
     });
     expect(reviewWithSentiment.sentimentLabel).toBe('positive');
+
+    const ragChatRes = ChatResponseSchema.parse({
+      reply: 'In Inception, Cobb leaves the spinning top without waiting to see it fall.',
+      provider: 'stub',
+      recommendedMovieIds: [27205],
+      retrievedChunks: [
+        {
+          chunkId: 'cmu-27205-act3',
+          tmdbId: 27205,
+          movieTitle: 'Inception',
+          sectionLabel: 'Act III • Ending & Totem Ambiguity',
+          excerpt:
+            'Cobb clears U.S. immigration, reunites with his children, and walks away from the spinning top.',
+          similarityScore: 0.92,
+          tokenCount: 184,
+          sourceCorpus: 'CMU Movie Summary Corpus',
+        },
+      ],
+      retrieval: {
+        vectorStore: 'pgvector (cosine • preview)',
+        topK: 3,
+        latencyMs: 34,
+        joinKey: 'tmdb_id',
+      },
+    });
+    expect(ragChatRes.retrievedChunks).toHaveLength(1);
+    expect(ragChatRes.retrieval?.joinKey).toBe('tmdb_id');
   });
 });

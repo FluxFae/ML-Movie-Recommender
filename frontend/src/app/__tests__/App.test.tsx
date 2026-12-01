@@ -94,6 +94,7 @@ describe('App navigation shell', () => {
 
     expect(screen.getByRole('link', { name: 'Catalog' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Recommendations' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Plot RAG Chat' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'User Settings' })).toBeInTheDocument();
 
     expect(screen.getByRole('heading', { name: 'ML Movie' })).toBeInTheDocument();
@@ -104,6 +105,9 @@ describe('App navigation shell', () => {
     expect(
       await screen.findByRole('heading', { name: 'Dune: Part Two', level: 1 }),
     ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('link', { name: 'Plot RAG Chat' }));
+    expect(screen.getByRole('heading', { name: 'Plot RAG Chat', level: 1 })).toBeInTheDocument();
 
     await user.click(screen.getByRole('link', { name: 'User Settings' }));
     expect(screen.getByRole('heading', { name: 'User Settings' })).toBeInTheDocument();

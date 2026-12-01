@@ -65,13 +65,34 @@ export const ChatMessageSchema = z.object({
 
 export const ChatRequestSchema = z.object({
   movieId: z.number().int().positive().optional(),
+  topK: z.number().int().min(1).max(10).default(3),
   messages: z.array(ChatMessageSchema).min(1).max(20),
+});
+
+export const RetrievedPlotChunkSchema = z.object({
+  chunkId: z.string().min(1),
+  tmdbId: z.number().int().positive(),
+  movieTitle: z.string().min(1),
+  sectionLabel: z.string().min(1),
+  excerpt: z.string().min(1),
+  similarityScore: z.number().min(0).max(1),
+  tokenCount: z.number().int().positive(),
+  sourceCorpus: z.string().min(1),
+});
+
+export const RagRetrievalMetadataSchema = z.object({
+  vectorStore: z.string().min(1),
+  topK: z.number().int().positive(),
+  latencyMs: z.number().nonnegative(),
+  joinKey: z.string().min(1),
 });
 
 export const ChatResponseSchema = z.object({
   reply: z.string().min(1),
   provider: z.enum(['stub', 'slm', 'llm']),
   recommendedMovieIds: z.array(z.number().int().positive()).default([]),
+  retrievedChunks: z.array(RetrievedPlotChunkSchema).default([]),
+  retrieval: RagRetrievalMetadataSchema.optional(),
 });
 
 export const MovieListTypeSchema = z.enum(['watchlist', 'favorite']);
@@ -187,6 +208,8 @@ export type CatalogResponse = z.infer<typeof CatalogResponseSchema>;
 export type RecommendationsResponse = z.infer<typeof RecommendationsResponseSchema>;
 export type ChatMessage = z.infer<typeof ChatMessageSchema>;
 export type ChatRequest = z.infer<typeof ChatRequestSchema>;
+export type RetrievedPlotChunk = z.infer<typeof RetrievedPlotChunkSchema>;
+export type RagRetrievalMetadata = z.infer<typeof RagRetrievalMetadataSchema>;
 export type ChatResponse = z.infer<typeof ChatResponseSchema>;
 export type MovieListType = z.infer<typeof MovieListTypeSchema>;
 export type SentimentLabel = z.infer<typeof SentimentLabelSchema>;
