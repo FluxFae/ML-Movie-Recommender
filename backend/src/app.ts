@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { createCloudflareAccessMiddleware } from './middleware/cloudflare-access.js';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
 import type { ChatProvider } from './ports/chat-provider.js';
 import type { RecommendationProvider } from './ports/recommendation-provider.js';
@@ -17,6 +18,7 @@ import type { AppEnv } from './types/env.js';
 
 export interface AppDependencies {
   fetchFn?: typeof fetch;
+  nowFn?: () => number;
   cache?: CacheLike | null;
   recommendationProviderFactory?: (client: TmdbClient) => RecommendationProvider;
   chatProvider?: ChatProvider;
@@ -28,6 +30,13 @@ export function createApp(deps: AppDependencies = {}): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
 
   app.onError(errorHandler);
+  app.use(
+    '/api/*',
+    createCloudflareAccessMiddleware({
+      fetchFn: deps.fetchFn,
+      nowFn: deps.nowFn,
+    }),
+  );
 
   app.route('/api/health', healthRoutes);
   app.route('/api/catalog', createCatalogRoutes(deps));

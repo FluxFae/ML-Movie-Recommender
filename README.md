@@ -44,8 +44,18 @@ Portfolio web application designed to showcase **Machine Learning (ML)** and **S
 - `pnpm typecheck` — Build contracts and typecheck all workspaces
 - `pnpm test` — Run Vitest suites across contracts, backend, and frontend
 - `pnpm build` — Build contracts, frontend bundle, and dry-run the Cloudflare Worker bundle
+- `pnpm db:migrate:local` — Apply D1 SQLite migrations locally
+- `pnpm db:migrate:remote` — Apply D1 SQLite migrations to the remote Cloudflare D1 database
 
-## CI/CD
+## CI/CD & Production Deployment
 
-- **CI (`.github/workflows/ci.yml`):** Runs `lint`, `typecheck`, `test`, and `build` on pull requests and feature branch pushes.
-- **Deploy (`.github/workflows/deploy.yml`):** Runs the full verification pipeline on `main` and deploys to Cloudflare Workers via Wrangler (`CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` repository secrets required).
+- **Custom Domain & Access Enforcement:** `backend/wrangler.jsonc` binds the Worker to `movies.fluxfae-dev.com` (`custom_domain: true`) and disables `workers_dev` (`workers_dev: false`) so all production traffic routes through Cloudflare Access. In `APP_ENV=production`, every `/api/*` endpoint (except `/api/health`) requires a valid `RS256` `Cf-Access-Jwt-Assertion` header or `CF_Authorization` cookie verified against `${CF_ACCESS_TEAM_DOMAIN}/cdn-cgi/access/certs`.
+- **Cloudflare Worker Secrets / Vars:**
+  - `TMDB_READ_TOKEN` (Worker secret via `wrangler secret put TMDB_READ_TOKEN`)
+  - `CF_ACCESS_TEAM_DOMAIN` (`https://<your-team>.cloudflareaccess.com`, Worker secret or `wrangler.jsonc` `vars`)
+  - `CF_ACCESS_AUD` (Cloudflare Access Application AUD tag, Worker secret or `wrangler.jsonc` `vars`)
+- **GitHub Actions Secrets:**
+  - `CLOUDFLARE_API_TOKEN` (with `Workers Scripts: Edit` and `D1: Edit` permissions)
+  - `CLOUDFLARE_ACCOUNT_ID`
+- **CI (`.github/workflows/ci.yml`):** Runs `lint`, `format:check`, `typecheck`, `test`, and `build` on pull requests and feature branch pushes.
+- **Deploy (`.github/workflows/deploy.yml`):** Runs verification, builds all workspaces, applies remote D1 migrations (`wrangler d1 migrations apply ml-movie-db --remote`), and deploys to Cloudflare Workers on `main`.

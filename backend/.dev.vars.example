@@ -1,2 +1,6 @@
 TMDB_READ_TOKEN=your_tmdb_v4_read_access_token_here
 APP_ENV=development
+# DEV_USER_EMAIL=dev@ml-movie.local
+# Production Cloudflare Access settings (set as Worker secrets or production vars):
+# CF_ACCESS_TEAM_DOMAIN=https://your-team.cloudflareaccess.com
+# CF_ACCESS_AUD=your_cloudflare_access_application_aud_tag

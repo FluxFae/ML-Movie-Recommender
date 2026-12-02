@@ -3,19 +3,26 @@
   "name": "ml-movie-recommender",
   "main": "src/index.ts",
   "compatibility_date": "2026-01-01",
+  "workers_dev": false,
+  "routes": [
+    {
+      "pattern": "movies.fluxfae-dev.com",
+      "custom_domain": true,
+    },
+  ],
   "assets": {
     "directory": "../frontend/dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
   },
   "vars": {
-    "APP_ENV": "development",
+    "APP_ENV": "production",
   },
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "ml-movie-db",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "f077298a-e9a9-415f-994b-bf413ab22214",
       "migrations_dir": "migrations",
     },
   ],
