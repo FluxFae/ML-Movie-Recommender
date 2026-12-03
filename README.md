@@ -49,7 +49,7 @@ Portfolio web application designed to showcase **Machine Learning (ML)** and **S
 
 ## CI/CD & Production Deployment
 
-- **Custom Domain & Access Enforcement:** `backend/wrangler.jsonc` binds the Worker to `movies.fluxfae-dev.com` (`custom_domain: true`) and disables `workers_dev` (`workers_dev: false`) so all production traffic routes through Cloudflare Access. In `APP_ENV=production`, every `/api/*` endpoint (except `/api/health`) requires a valid `RS256` `Cf-Access-Jwt-Assertion` header or `CF_Authorization` cookie verified against `${CF_ACCESS_TEAM_DOMAIN}/cdn-cgi/access/certs`.
+- **Custom Domain & Access Enforcement:** `backend/wrangler.jsonc` binds the Worker to `movie.fluxfae-dev.com` (`custom_domain: true`) and disables `workers_dev` (`workers_dev: false`) so all production traffic routes through Cloudflare Access. In `APP_ENV=production`, every `/api/*` endpoint (except `/api/health`) requires a valid `RS256` `Cf-Access-Jwt-Assertion` header or `CF_Authorization` cookie verified against `${CF_ACCESS_TEAM_DOMAIN}/cdn-cgi/access/certs`.
 - **Cloudflare Worker Secrets / Vars:**
   - `TMDB_READ_TOKEN` (Worker secret via `wrangler secret put TMDB_READ_TOKEN`)
   - `CF_ACCESS_TEAM_DOMAIN` (`https://<your-team>.cloudflareaccess.com`, Worker secret or `wrangler.jsonc` `vars`)

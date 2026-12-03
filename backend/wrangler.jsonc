@@ -6,7 +6,7 @@
   "workers_dev": false,
   "routes": [
     {
-      "pattern": "movies.fluxfae-dev.com",
+      "pattern": "movie.fluxfae-dev.com",
       "custom_domain": true,
     },
   ],
