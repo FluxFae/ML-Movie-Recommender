@@ -150,13 +150,16 @@ function ServedOfflineEvaluationBlock({ metrics }: { metrics: RecommendationsMet
           Offline Evaluation — Served by MLOps
         </h3>
         <span className="rounded-full border border-flux-sage/40 bg-flux-sage/10 px-2 py-0.5 font-mono text-[10px] text-flux-sage">
-          Offline Evidence
+          Model-Level Holdout
         </span>
       </div>
 
       <p className="break-words font-mono text-[11px] text-flux-muted">
         Model: {metrics.model.name} ({metrics.model.similarity}) • {metrics.model.nFactors} latent
         factors • Generated {metrics.generatedAt}.
+      </p>
+      <p className="font-mono text-[11px] text-flux-muted">
+        Model-level holdout over 10,000 evaluated users — the same figures for every title.
       </p>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -263,7 +266,7 @@ function OfflineEvaluationBlock({ metrics }: { metrics?: RecommendationsMetricsR
           Offline Evaluation — Reported by {evidence.providerLabel}
         </h3>
         <span className="rounded-full border border-flux-sage/40 bg-flux-sage/10 px-2 py-0.5 font-mono text-[10px] text-flux-sage">
-          Offline Evidence
+          Static Snapshot
         </span>
       </div>
 
@@ -271,6 +274,10 @@ function OfflineEvaluationBlock({ metrics }: { metrics?: RecommendationsMetricsR
         Provenance: {evidence.artifactRepository} @ {evidence.artifactCommit} (dataset artifact,
         model_version {evidence.modelVersion}). Source: {evidence.sourceDocument}{' '}
         {evidence.sourceSection}, snapshot {evidence.sourceSnapshot}.
+      </p>
+      <p className="font-mono text-[11px] text-flux-muted">
+        Static snapshot bundled in the app (served metrics unavailable) — model-level holdout over
+        10,000 evaluated users, the same figures for every title.
       </p>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -451,8 +458,8 @@ export function RecommendationEvaluationPanel({
               <FlaskConical className="h-3.5 w-3.5 text-flux-terracotta" />
               <span>
                 {metrics
-                  ? 'Served facts from this recommendations response, plus offline holdout evidence served by MLOps.'
-                  : `Served facts from this recommendations response, plus offline holdout evidence reported by ${RECOMMENDER_OFFLINE_EVIDENCE.providerLabel}.`}
+                  ? 'Served facts from this recommendations response, plus model-level offline holdout evidence served by MLOps.'
+                  : `Served facts from this recommendations response, plus a static model-level offline holdout reported by ${RECOMMENDER_OFFLINE_EVIDENCE.providerLabel}.`}
               </span>
             </p>
           </div>
@@ -471,7 +478,7 @@ export function RecommendationEvaluationPanel({
                   facts.isModelBacked
                     ? 'Model-backed recommendations'
                     : facts.provider === 'tmdb'
-                      ? 'Fallback provider, no model'
+                      ? 'TMDB fallback — no ML answer for this title'
                       : 'Response not reported yet'
                 }
               />

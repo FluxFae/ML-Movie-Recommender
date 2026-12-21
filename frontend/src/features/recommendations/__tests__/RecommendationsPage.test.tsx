@@ -400,6 +400,12 @@ describe('RecommendationsPage', () => {
     expect(screen.getByText('Recall@10 0.103885 vs baseline 0.056318')).toBeInTheDocument();
 
     expect(screen.queryByText(/Reported by prj-ml-movie-data/)).not.toBeInTheDocument();
+    expect(screen.getByText('Model-Level Holdout')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /Model-level holdout over 10,000 evaluated users — the same figures for every title\./,
+      ),
+    ).toBeInTheDocument();
     expect(screen.queryByText(/mlops-preview/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/genre overlap/i)).not.toBeInTheDocument();
   });
@@ -430,6 +436,7 @@ describe('RecommendationsPage', () => {
 
     expect(await screen.findByText(/Reported by prj-ml-movie-data/)).toBeInTheDocument();
     expect(screen.queryByText('Offline Evaluation — Served by MLOps')).not.toBeInTheDocument();
+    expect(screen.getByText('Static Snapshot')).toBeInTheDocument();
     expect(screen.getByText('NDCG@10')).toBeInTheDocument();
     expect(screen.getByText('0.127254')).toBeInTheDocument();
     expect(screen.getByText('vs 0.069434 popularity (+83.27%)')).toBeInTheDocument();
