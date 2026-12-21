@@ -58,6 +58,11 @@ The Worker consumes the deployed serving service (`https://mlops.fluxfae-dev.com
 - **Recommendations** — `GET /v1/recommendations/{movie_id}`; neighbour and plot-similarity
   rows are hydrated from TMDB, exposing `provider: "ml-model"`, `modelVersion` and per-item
   `score`; `strategy: "none"` falls back to the TMDB recommendation provider.
+- **Recommender evaluation metrics** — `GET /v1/recommendations/metrics` (raw
+  `recommender_metrics.json`, cached 5 minutes) is projected to the K=10 camelCase slice and
+  exposed by the app at `GET /api/recommendations/metrics`; a 404 `metrics_unavailable`
+  (unconfigured or upstream 404) makes the evaluation panel fall back to the bundled dossier
+  block.
 - **Plot chat** — `POST /v1/chat` (`topK` is sent as `top_k`); transient 503 codes
   (`generation_unavailable`, `embedding_unavailable`, `database_unavailable`) are retried
   once; the chat `provider` label is read from the service wire. Live chat requires the MLOps

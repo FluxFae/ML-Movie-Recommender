@@ -4,6 +4,7 @@ import {
   GenresResponseSchema,
   HealthResponseSchema,
   MovieDetailSchema,
+  RecommendationsMetricsResponseSchema,
   RecommendationsResponseSchema,
   SentimentAnalyzeResponseSchema,
   UserMovieListItemSchema,
@@ -18,6 +19,7 @@ import {
   type HealthResponse,
   type MovieDetail,
   type MovieListType,
+  type RecommendationsMetricsResponse,
   type RecommendationsResponse,
   type SentimentAnalyzeRequest,
   type SentimentAnalyzeResponse,
@@ -103,6 +105,14 @@ export function fetchMovieRecommendations(movieId: number): Promise<Recommendati
     `/api/movies/${movieId}/recommendations`,
     (raw) => RecommendationsResponseSchema.parse(raw),
     'Recommendations request',
+  );
+}
+
+export function fetchRecommendationMetrics(): Promise<RecommendationsMetricsResponse> {
+  return fetchJson(
+    '/api/recommendations/metrics',
+    (raw) => RecommendationsMetricsResponseSchema.parse(raw),
+    'Recommendations metrics request',
   );
 }
 

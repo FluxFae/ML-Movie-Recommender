@@ -10,6 +10,7 @@ import { createChatRoutes } from './routes/chat.js';
 import { createGenresRoutes } from './routes/genres.js';
 import { healthRoutes } from './routes/health.js';
 import { createMoviesRoutes } from './routes/movies.js';
+import { createRecommendationsMetricsRoutes } from './routes/recommendations-metrics.js';
 import { createSentimentRoutes } from './routes/sentiment.js';
 import { createUserRoutes } from './routes/user.js';
 import type { CacheLike } from './services/edge-cache.js';
@@ -43,6 +44,7 @@ export function createApp(deps: AppDependencies = {}): Hono<AppEnv> {
   app.route('/api/genres', createGenresRoutes(deps));
   app.route('/api/movies', createMoviesRoutes(deps));
   app.route('/api/chat', createChatRoutes(deps));
+  app.route('/api/recommendations', createRecommendationsMetricsRoutes(deps));
   app.route('/api/sentiment', createSentimentRoutes(deps));
   app.route('/api/user', createUserRoutes(deps));
 

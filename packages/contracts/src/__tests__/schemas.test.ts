@@ -5,6 +5,7 @@ import {
   ChatResponseSchema,
   GenresResponseSchema,
   HealthResponseSchema,
+  RecommendationsMetricsResponseSchema,
   RecommendationsResponseSchema,
   SentimentAnalyzeRequestSchema,
   SentimentAnalyzeResponseSchema,
@@ -147,6 +148,88 @@ describe('@ml-movie/contracts schemas', () => {
         movieId: 161,
         provider: 'ml-model',
         results: [{ ...movie, score: 1.4 }],
+      }).success,
+    ).toBe(false);
+  });
+
+  it('validates the projected recommender metrics response and rejects out-of-range or incomplete documents', () => {
+    const sample = {
+      generatedAt: '2026-12-04T11:07:01.845617+00:00',
+      model: {
+        name: 'PureSVD',
+        similarity: 'Collaborative Latent Vector',
+        nFactors: 64,
+        randomState: 42,
+      },
+      dataSummary: {
+        linkedRatingsTotal: 33789460,
+        trainUsers: 251232,
+        trainItems: 8971,
+        trainPositiveInteractions: 13282638,
+        evalEligibleUsers: 242727,
+        minPositiveRating: 4,
+        minUserRatings: 10,
+        minItemInteractions: 50,
+        minTrainPositives: 5,
+        testRatio: 0.2,
+      },
+      models: {
+        popularityBaseline: {
+          evaluatedUsers: 10000,
+          precisionAtK: 0.05113,
+          recallAtK: 0.056318,
+          ndcgAtK: 0.069434,
+          catalogCoverage: 0.016498,
+        },
+        collaborativeFilteringSvd: {
+          evaluatedUsers: 10000,
+          precisionAtK: 0.09195,
+          recallAtK: 0.103885,
+          ndcgAtK: 0.127254,
+          catalogCoverage: 0.092074,
+        },
+      },
+      relativeLiftPct: { precisionAtK: 79.84, recallAtK: 84.46, ndcgAtK: 83.27 },
+      gates: {
+        temporalLeakage: {
+          passed: true,
+          eligibleUsers: 279577,
+          trainRatings: 26847741,
+          testRatings: 6707887,
+          perUserMaxTrainLeMinTest: true,
+          userItemOverlapCount: 0,
+          seenItemLeakageCount: 0,
+        },
+        baselineBeat: {
+          passed: true,
+          referenceK: 10,
+          cfNdcgAt10: 0.127254,
+          baselineNdcgAt10: 0.069434,
+          cfPrecisionAt10: 0.09195,
+          baselinePrecisionAt10: 0.05113,
+          cfRecallAt10: 0.103885,
+          baselineRecallAt10: 0.056318,
+        },
+      },
+    };
+
+    const parsed = RecommendationsMetricsResponseSchema.parse(sample);
+    expect(parsed.model.name).toBe('PureSVD');
+    expect(parsed.models.collaborativeFilteringSvd.ndcgAtK).toBe(0.127254);
+    expect(parsed.relativeLiftPct.ndcgAtK).toBe(83.27);
+    expect(parsed.gates.baselineBeat.passed).toBe(true);
+
+    expect(
+      RecommendationsMetricsResponseSchema.safeParse({
+        ...sample,
+        dataSummary: { ...sample.dataSummary, testRatio: 1.5 },
+      }).success,
+    ).toBe(false);
+
+    expect(
+      RecommendationsMetricsResponseSchema.safeParse({
+        ...sample,
+        gates: { temporalLeakage: sample.gates.temporalLeakage },
       }).success,
     ).toBe(false);
   });

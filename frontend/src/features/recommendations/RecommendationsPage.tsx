@@ -12,6 +12,7 @@ import { MovieHero } from './components/MovieHero';
 import { RecommendationEvaluationPanel } from './components/RecommendationEvaluationPanel';
 import { RecommendationsRail } from './components/RecommendationsRail';
 import { useMovieDetail, useMovieRecommendations } from './hooks/useMovieDetails';
+import { useRecommendationMetrics } from './hooks/useRecommendationMetrics';
 import { getLastViewedMovieId, setLastViewedMovieId } from './utils/lastViewedMovie';
 
 function parseMovieId(rawId: string | undefined): number | null {
@@ -43,6 +44,7 @@ export function RecommendationsPage() {
 
   const detailQuery = useMovieDetail(activeMovieId);
   const recommendationsQuery = useMovieRecommendations(activeMovieId);
+  const recommendationMetricsQuery = useRecommendationMetrics();
   const userSettingsQuery = useUserSettings();
   const addListMutation = useAddMovieListItem();
   const removeListMutation = useRemoveMovieListItem();
@@ -168,6 +170,7 @@ export function RecommendationsPage() {
           recommendations={recommendations}
           provider={recommendationsQuery.data?.provider}
           modelVersion={recommendationsQuery.data?.modelVersion}
+          metrics={recommendationMetricsQuery.data ?? null}
         />
       )}
     </div>

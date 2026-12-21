@@ -6,6 +6,87 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as apiClient from '../../../shared/api/client';
 import { RecommendationsPage } from '../RecommendationsPage';
 
+const SERVED_METRICS = {
+  generatedAt: '2026-12-04T11:07:01.845617+00:00',
+  model: {
+    name: 'PureSVD',
+    similarity: 'Collaborative Latent Vector',
+    nFactors: 64,
+    randomState: 42,
+  },
+  dataSummary: {
+    linkedRatingsTotal: 33789460,
+    trainUsers: 251232,
+    trainItems: 8971,
+    trainPositiveInteractions: 13282638,
+    evalEligibleUsers: 242727,
+    minPositiveRating: 4,
+    minUserRatings: 10,
+    minItemInteractions: 50,
+    minTrainPositives: 5,
+    testRatio: 0.2,
+  },
+  models: {
+    popularityBaseline: {
+      evaluatedUsers: 10000,
+      precisionAtK: 0.05113,
+      recallAtK: 0.056318,
+      ndcgAtK: 0.069434,
+      catalogCoverage: 0.016498,
+    },
+    collaborativeFilteringSvd: {
+      evaluatedUsers: 10000,
+      precisionAtK: 0.09195,
+      recallAtK: 0.103885,
+      ndcgAtK: 0.127254,
+      catalogCoverage: 0.092074,
+    },
+  },
+  relativeLiftPct: { precisionAtK: 79.84, recallAtK: 84.46, ndcgAtK: 83.27 },
+  gates: {
+    temporalLeakage: {
+      passed: true,
+      eligibleUsers: 279577,
+      trainRatings: 26847741,
+      testRatings: 6707887,
+      perUserMaxTrainLeMinTest: true,
+      userItemOverlapCount: 0,
+      seenItemLeakageCount: 0,
+    },
+    baselineBeat: {
+      passed: true,
+      referenceK: 10,
+      cfNdcgAt10: 0.127254,
+      baselineNdcgAt10: 0.069434,
+      cfPrecisionAt10: 0.09195,
+      baselinePrecisionAt10: 0.05113,
+      cfRecallAt10: 0.103885,
+      baselineRecallAt10: 0.056318,
+    },
+  },
+};
+
+const FOCUSED_MOVIE_DETAIL = {
+  id: 693134,
+  title: 'Dune: Part Two',
+  overview: 'Paul Atreides unites with Chani and the Fremen.',
+  posterPath: '/dune.jpg',
+  backdropPath: null,
+  releaseDate: '2024-02-27',
+  voteAverage: 8.3,
+  genreIds: [878, 12],
+  runtime: 166,
+  genres: [{ id: 878, name: 'Science Fiction' }],
+  originalLanguage: 'en',
+  voteCount: 5400,
+};
+
+function metricsUnavailableError(): Error {
+  return Object.assign(new Error('Recommendations metrics request failed with status 404'), {
+    code: 'metrics_unavailable',
+  });
+}
+
 function renderRecommendations(initialEntry = '/recommendations/693134') {
   const queryClient = new QueryClient({
     defaultOptions: {
@@ -40,6 +121,7 @@ describe('RecommendationsPage', () => {
       ],
       source: 'cache',
     });
+    vi.spyOn(apiClient, 'fetchRecommendationMetrics').mockRejectedValue(metricsUnavailableError());
     vi.spyOn(apiClient, 'fetchUserSettings').mockResolvedValue({
       profile: {
         email: 'alex@ml-movie.dev',
@@ -269,6 +351,89 @@ describe('RecommendationsPage', () => {
     expect(screen.getByText('NDCG@10')).toBeInTheDocument();
     expect(screen.queryByText(/mlops-preview/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/genre overlap/i)).not.toBeInTheDocument();
+  });
+
+  it('renders the served MLOps offline evaluation metrics and both gates when available', async () => {
+    vi.spyOn(apiClient, 'fetchRecommendationMetrics').mockResolvedValue(SERVED_METRICS);
+    vi.spyOn(apiClient, 'fetchMovieDetail').mockResolvedValue(FOCUSED_MOVIE_DETAIL);
+    vi.spyOn(apiClient, 'fetchMovieRecommendations').mockResolvedValue({
+      movieId: 693134,
+      provider: 'ml-model',
+      modelVersion: 'mmd-rec-v1',
+      results: [
+        {
+          id: 329865,
+          title: 'Arrival',
+          overview: 'A linguist works with the military to communicate with alien lifeforms.',
+          posterPath: '/arrival.jpg',
+          backdropPath: null,
+          releaseDate: '2016-11-10',
+          voteAverage: 7.6,
+          genreIds: [878, 18],
+          score: 0.875,
+        },
+      ],
+    });
+
+    renderRecommendations('/recommendations/693134');
+
+    expect(await screen.findByText('Offline Evaluation — Served by MLOps')).toBeInTheDocument();
+    expect(screen.getByText(/Model: PureSVD \(Collaborative Latent Vector\)/)).toBeInTheDocument();
+    expect(screen.getByText(/64 latent factors/)).toBeInTheDocument();
+    expect(screen.getByText(/Generated 2026-12-04T11:07:01\.845617\+00:00/)).toBeInTheDocument();
+
+    expect(screen.getByText('0.127254')).toBeInTheDocument();
+    expect(screen.getByText('0.09195')).toBeInTheDocument();
+    expect(screen.getByText('0.103885')).toBeInTheDocument();
+    expect(screen.getByText('0.092074')).toBeInTheDocument();
+    expect(screen.getByText('vs 0.069434 popularity (+83.27%)')).toBeInTheDocument();
+    expect(screen.getByText('vs 0.05113 popularity (+79.84%)')).toBeInTheDocument();
+    expect(screen.getByText('vs 0.056318 popularity (+84.46%)')).toBeInTheDocument();
+    expect(screen.getByText('vs 0.016498 popularity')).toBeInTheDocument();
+
+    expect(screen.getByText('Temporal Leakage Gate')).toBeInTheDocument();
+    expect(screen.getByText('Baseline Beat Gate')).toBeInTheDocument();
+    expect(screen.getAllByText('Passed')).toHaveLength(2);
+    expect(screen.getByText('Eligible users 279,577')).toBeInTheDocument();
+    expect(screen.getByText('NDCG@10 0.127254 vs baseline 0.069434')).toBeInTheDocument();
+    expect(screen.getByText('Precision@10 0.09195 vs baseline 0.05113')).toBeInTheDocument();
+    expect(screen.getByText('Recall@10 0.103885 vs baseline 0.056318')).toBeInTheDocument();
+
+    expect(screen.queryByText(/Reported by prj-ml-movie-data/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/mlops-preview/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/genre overlap/i)).not.toBeInTheDocument();
+  });
+
+  it('renders the bundled dossier block when the metrics endpoint answers 404 metrics_unavailable', async () => {
+    vi.spyOn(apiClient, 'fetchRecommendationMetrics').mockRejectedValue(metricsUnavailableError());
+    vi.spyOn(apiClient, 'fetchMovieDetail').mockResolvedValue(FOCUSED_MOVIE_DETAIL);
+    vi.spyOn(apiClient, 'fetchMovieRecommendations').mockResolvedValue({
+      movieId: 693134,
+      provider: 'ml-model',
+      modelVersion: 'mmd-rec-v1',
+      results: [
+        {
+          id: 329865,
+          title: 'Arrival',
+          overview: 'A linguist works with the military to communicate with alien lifeforms.',
+          posterPath: '/arrival.jpg',
+          backdropPath: null,
+          releaseDate: '2016-11-10',
+          voteAverage: 7.6,
+          genreIds: [878, 18],
+          score: 0.875,
+        },
+      ],
+    });
+
+    renderRecommendations('/recommendations/693134');
+
+    expect(await screen.findByText(/Reported by prj-ml-movie-data/)).toBeInTheDocument();
+    expect(screen.queryByText('Offline Evaluation — Served by MLOps')).not.toBeInTheDocument();
+    expect(screen.getByText('NDCG@10')).toBeInTheDocument();
+    expect(screen.getByText('0.127254')).toBeInTheDocument();
+    expect(screen.getByText('vs 0.069434 popularity (+83.27%)')).toBeInTheDocument();
+    expect(screen.getByText(/251,232 users x 8,971 items/)).toBeInTheDocument();
   });
 
   it('falls back to the first catalog movie when opened directly without a movieId', async () => {

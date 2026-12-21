@@ -10,7 +10,11 @@ import {
   Star,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import type { MovieDetail, RecommendedMovie } from '@ml-movie/contracts';
+import type {
+  MovieDetail,
+  RecommendationsMetricsResponse,
+  RecommendedMovie,
+} from '@ml-movie/contracts';
 import { getTmdbImageUrl } from '../../../shared/api/client';
 import {
   buildServedRecommendationFacts,
@@ -25,6 +29,7 @@ interface RecommendationEvaluationPanelProps {
   recommendations: readonly RecommendedMovie[];
   provider?: 'tmdb' | 'ml-model';
   modelVersion?: string;
+  metrics?: RecommendationsMetricsResponse | null;
 }
 
 const integerFormatter = new Intl.NumberFormat('en-US');
@@ -35,6 +40,14 @@ function formatInteger(value: number): string {
 
 function formatScore(value: number): string {
   return value.toFixed(3);
+}
+
+function formatMetricValue(value: number): string {
+  return String(value);
+}
+
+function formatRelativeLift(value: number): string {
+  return `${value >= 0 ? '+' : ''}${value.toFixed(2)}%`;
 }
 
 function ScoreTile({ label, value, hint }: { label: string; value: string; hint: string }) {
@@ -94,7 +107,151 @@ function ScoreDistribution({
   );
 }
 
-function OfflineEvaluationBlock() {
+function ServedOfflineEvaluationBlock({ metrics }: { metrics: RecommendationsMetricsResponse }) {
+  const cf = metrics.models.collaborativeFilteringSvd;
+  const baseline = metrics.models.popularityBaseline;
+  const metricCards = [
+    {
+      id: 'ndcg',
+      label: 'NDCG@10',
+      cfValue: cf.ndcgAtK,
+      baselineValue: baseline.ndcgAtK,
+      lift: metrics.relativeLiftPct.ndcgAtK,
+    },
+    {
+      id: 'precision',
+      label: 'Precision@10',
+      cfValue: cf.precisionAtK,
+      baselineValue: baseline.precisionAtK,
+      lift: metrics.relativeLiftPct.precisionAtK,
+    },
+    {
+      id: 'recall',
+      label: 'Recall@10',
+      cfValue: cf.recallAtK,
+      baselineValue: baseline.recallAtK,
+      lift: metrics.relativeLiftPct.recallAtK,
+    },
+    {
+      id: 'coverage',
+      label: 'Catalog Coverage@10',
+      cfValue: cf.catalogCoverage,
+      baselineValue: baseline.catalogCoverage,
+      lift: null,
+    },
+  ];
+  const { temporalLeakage, baselineBeat } = metrics.gates;
+
+  return (
+    <div className="space-y-3 border-t border-flux-border pt-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="flex items-center gap-2 font-mono text-xs uppercase tracking-wider text-flux-muted">
+          <Layers className="h-3.5 w-3.5 text-flux-magenta" />
+          Offline Evaluation — Served by MLOps
+        </h3>
+        <span className="rounded-full border border-flux-sage/40 bg-flux-sage/10 px-2 py-0.5 font-mono text-[10px] text-flux-sage">
+          Offline Evidence
+        </span>
+      </div>
+
+      <p className="break-words font-mono text-[11px] text-flux-muted">
+        Model: {metrics.model.name} ({metrics.model.similarity}) • {metrics.model.nFactors} latent
+        factors • Generated {metrics.generatedAt}.
+      </p>
+
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {metricCards.map((metric) => (
+          <div
+            key={metric.id}
+            className="rounded-lg border border-flux-border bg-flux-charcoal/70 p-3.5"
+          >
+            <p className="font-mono text-[11px] uppercase tracking-wider text-flux-muted">
+              {metric.label}
+            </p>
+            <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-flux-white">
+              {formatMetricValue(metric.cfValue)}
+            </p>
+            <p className="mt-1 font-mono text-[11px] text-flux-muted">
+              vs {formatMetricValue(metric.baselineValue)} popularity
+              {metric.lift !== null ? ` (${formatRelativeLift(metric.lift)})` : ''}
+            </p>
+          </div>
+        ))}
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="rounded-lg border border-flux-border bg-flux-charcoal/70 p-3.5">
+          <div className="flex items-center justify-between gap-2">
+            <p className="font-mono text-[11px] uppercase tracking-wider text-flux-muted">
+              Temporal Leakage Gate
+            </p>
+            <span
+              className={`rounded-full border px-2 py-0.5 font-mono text-[10px] ${
+                temporalLeakage.passed
+                  ? 'border-flux-sage/40 bg-flux-sage/10 text-flux-sage'
+                  : 'border-flux-error/40 bg-flux-error/10 text-flux-error'
+              }`}
+            >
+              {temporalLeakage.passed ? 'Passed' : 'Failed'}
+            </span>
+          </div>
+          <ul className="mt-2 space-y-1 font-mono text-[11px] text-flux-muted">
+            <li>Eligible users {formatInteger(temporalLeakage.eligibleUsers)}</li>
+            <li>
+              Train ratings {formatInteger(temporalLeakage.trainRatings)} • Test ratings{' '}
+              {formatInteger(temporalLeakage.testRatings)}
+            </li>
+            <li>
+              Per-user max train &lt;= min test:{' '}
+              {temporalLeakage.perUserMaxTrainLeMinTest ? 'Yes' : 'No'}
+            </li>
+            <li>
+              User-item overlap {formatInteger(temporalLeakage.userItemOverlapCount)} • Seen-item
+              leakage {formatInteger(temporalLeakage.seenItemLeakageCount)}
+            </li>
+          </ul>
+        </div>
+
+        <div className="rounded-lg border border-flux-border bg-flux-charcoal/70 p-3.5">
+          <div className="flex items-center justify-between gap-2">
+            <p className="font-mono text-[11px] uppercase tracking-wider text-flux-muted">
+              Baseline Beat Gate
+            </p>
+            <span
+              className={`rounded-full border px-2 py-0.5 font-mono text-[10px] ${
+                baselineBeat.passed
+                  ? 'border-flux-sage/40 bg-flux-sage/10 text-flux-sage'
+                  : 'border-flux-error/40 bg-flux-error/10 text-flux-error'
+              }`}
+            >
+              {baselineBeat.passed ? 'Passed' : 'Failed'}
+            </span>
+          </div>
+          <ul className="mt-2 space-y-1 font-mono text-[11px] text-flux-muted">
+            <li>Reference K {baselineBeat.referenceK}</li>
+            <li>
+              NDCG@10 {formatMetricValue(baselineBeat.cfNdcgAt10)} vs baseline{' '}
+              {formatMetricValue(baselineBeat.baselineNdcgAt10)}
+            </li>
+            <li>
+              Precision@10 {formatMetricValue(baselineBeat.cfPrecisionAt10)} vs baseline{' '}
+              {formatMetricValue(baselineBeat.baselinePrecisionAt10)}
+            </li>
+            <li>
+              Recall@10 {formatMetricValue(baselineBeat.cfRecallAt10)} vs baseline{' '}
+              {formatMetricValue(baselineBeat.baselineRecallAt10)}
+            </li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function OfflineEvaluationBlock({ metrics }: { metrics?: RecommendationsMetricsResponse | null }) {
+  if (metrics) {
+    return <ServedOfflineEvaluationBlock metrics={metrics} />;
+  }
   const evidence = RECOMMENDER_OFFLINE_EVIDENCE;
   const { holdout, dataset } = evidence;
 
@@ -177,6 +334,7 @@ export function RecommendationEvaluationPanel({
   recommendations,
   provider,
   modelVersion,
+  metrics,
 }: RecommendationEvaluationPanelProps) {
   if (!selectedMovie) {
     return (
@@ -188,7 +346,7 @@ export function RecommendationEvaluationPanel({
           Select a recommended title from the rail above to inspect the served recommendation facts
           for “{anchorMovie.title}”.
         </p>
-        <OfflineEvaluationBlock />
+        <OfflineEvaluationBlock metrics={metrics} />
       </section>
     );
   }
@@ -292,8 +450,9 @@ export function RecommendationEvaluationPanel({
             <p className="flex items-center gap-1.5 text-xs text-flux-muted">
               <FlaskConical className="h-3.5 w-3.5 text-flux-terracotta" />
               <span>
-                Served facts from this recommendations response, plus offline holdout evidence
-                reported by {RECOMMENDER_OFFLINE_EVIDENCE.providerLabel}.
+                {metrics
+                  ? 'Served facts from this recommendations response, plus offline holdout evidence served by MLOps.'
+                  : `Served facts from this recommendations response, plus offline holdout evidence reported by ${RECOMMENDER_OFFLINE_EVIDENCE.providerLabel}.`}
               </span>
             </p>
           </div>
@@ -353,7 +512,7 @@ export function RecommendationEvaluationPanel({
             )}
           </div>
 
-          <OfflineEvaluationBlock />
+          <OfflineEvaluationBlock metrics={metrics} />
         </div>
       </div>
     </section>

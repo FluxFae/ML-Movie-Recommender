@@ -70,6 +70,66 @@ export const RecommendationsResponseSchema = z.object({
   results: z.array(RecommendedMovieSchema),
 });
 
+export const RecommenderMetricsSliceSchema = z.object({
+  evaluatedUsers: z.number().int().nonnegative(),
+  precisionAtK: z.number().min(0).max(1),
+  recallAtK: z.number().min(0).max(1),
+  ndcgAtK: z.number().min(0).max(1),
+  catalogCoverage: z.number().min(0).max(1),
+});
+
+export const RecommendationsMetricsResponseSchema = z.object({
+  generatedAt: z.string().min(1),
+  model: z.object({
+    name: z.string().min(1),
+    similarity: z.string().min(1),
+    nFactors: z.number().int().positive(),
+    randomState: z.number().int(),
+  }),
+  dataSummary: z.object({
+    linkedRatingsTotal: z.number().int().nonnegative(),
+    trainUsers: z.number().int().nonnegative(),
+    trainItems: z.number().int().nonnegative(),
+    trainPositiveInteractions: z.number().int().nonnegative(),
+    evalEligibleUsers: z.number().int().nonnegative(),
+    minPositiveRating: z.number(),
+    minUserRatings: z.number().int().nonnegative(),
+    minItemInteractions: z.number().int().nonnegative(),
+    minTrainPositives: z.number().int().nonnegative(),
+    testRatio: z.number().min(0).max(1),
+  }),
+  models: z.object({
+    popularityBaseline: RecommenderMetricsSliceSchema,
+    collaborativeFilteringSvd: RecommenderMetricsSliceSchema,
+  }),
+  relativeLiftPct: z.object({
+    precisionAtK: z.number(),
+    recallAtK: z.number(),
+    ndcgAtK: z.number(),
+  }),
+  gates: z.object({
+    temporalLeakage: z.object({
+      passed: z.boolean(),
+      eligibleUsers: z.number().int().nonnegative(),
+      trainRatings: z.number().int().nonnegative(),
+      testRatings: z.number().int().nonnegative(),
+      perUserMaxTrainLeMinTest: z.boolean(),
+      userItemOverlapCount: z.number().int().nonnegative(),
+      seenItemLeakageCount: z.number().int().nonnegative(),
+    }),
+    baselineBeat: z.object({
+      passed: z.boolean(),
+      referenceK: z.number().int().positive(),
+      cfNdcgAt10: z.number().min(0).max(1),
+      baselineNdcgAt10: z.number().min(0).max(1),
+      cfPrecisionAt10: z.number().min(0).max(1),
+      baselinePrecisionAt10: z.number().min(0).max(1),
+      cfRecallAt10: z.number().min(0).max(1),
+      baselineRecallAt10: z.number().min(0).max(1),
+    }),
+  }),
+});
+
 export const ChatMessageSchema = z.object({
   role: z.enum(['user', 'assistant']),
   content: z.string().min(1).max(2000),
@@ -219,6 +279,8 @@ export type RecommendedMovie = z.infer<typeof RecommendedMovieSchema>;
 export type MovieDetail = z.infer<typeof MovieDetailSchema>;
 export type CatalogResponse = z.infer<typeof CatalogResponseSchema>;
 export type RecommendationsResponse = z.infer<typeof RecommendationsResponseSchema>;
+export type RecommenderMetricsSlice = z.infer<typeof RecommenderMetricsSliceSchema>;
+export type RecommendationsMetricsResponse = z.infer<typeof RecommendationsMetricsResponseSchema>;
 export type ChatMessage = z.infer<typeof ChatMessageSchema>;
 export type ChatRequest = z.infer<typeof ChatRequestSchema>;
 export type RetrievedPlotChunk = z.infer<typeof RetrievedPlotChunkSchema>;
