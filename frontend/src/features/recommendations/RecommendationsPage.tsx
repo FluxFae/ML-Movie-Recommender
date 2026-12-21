@@ -9,7 +9,10 @@ import {
   useUserSettings,
 } from '../settings/hooks/useUserSettings';
 import { MovieHero } from './components/MovieHero';
-import { RecommendationEvaluationPanel } from './components/RecommendationEvaluationPanel';
+import {
+  RecommendationEvaluationPanel,
+  RecommendationOfflineEvaluation,
+} from './components/RecommendationEvaluationPanel';
 import { RecommendationsRail } from './components/RecommendationsRail';
 import { useMovieDetail, useMovieRecommendations } from './hooks/useMovieDetails';
 import { useRecommendationMetrics } from './hooks/useRecommendationMetrics';
@@ -162,16 +165,20 @@ export function RecommendationsPage() {
       />
 
       {focusedMovie && (
-        <RecommendationEvaluationPanel
-          key={`eval-${focusedMovie.id}`}
-          anchorMovie={focusedMovie}
-          selectedMovie={selectedRecommendation}
-          selectedRank={selectedRank}
-          recommendations={recommendations}
-          provider={recommendationsQuery.data?.provider}
-          modelVersion={recommendationsQuery.data?.modelVersion}
-          metrics={recommendationMetricsQuery.data ?? null}
-        />
+        <>
+          <RecommendationEvaluationPanel
+            key={`eval-${focusedMovie.id}`}
+            anchorMovie={focusedMovie}
+            selectedMovie={selectedRecommendation}
+            selectedRank={selectedRank}
+            recommendations={recommendations}
+            provider={recommendationsQuery.data?.provider}
+            modelVersion={recommendationsQuery.data?.modelVersion}
+            metrics={recommendationMetricsQuery.data ?? null}
+            onSelectCandidateId={(movieId) => setSelectedRecId(movieId)}
+          />
+          <RecommendationOfflineEvaluation metrics={recommendationMetricsQuery.data ?? null} />
+        </>
       )}
     </div>
   );

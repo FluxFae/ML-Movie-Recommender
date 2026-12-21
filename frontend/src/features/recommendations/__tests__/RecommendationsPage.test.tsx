@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -246,17 +246,59 @@ describe('RecommendationsPage', () => {
     expect(await screen.findByText('Served Now — This Response')).toBeInTheDocument();
     expect(screen.getByText('ML Engine (ml-model)')).toBeInTheDocument();
     expect(screen.getByText('mmd-rec-v1')).toBeInTheDocument();
-    expect(screen.getByText('Score 0.875')).toBeInTheDocument();
-    expect(screen.getByText('0.250')).toBeInTheDocument();
-    expect(screen.getByText('0.625')).toBeInTheDocument();
-    expect(screen.getByText('0.875')).toBeInTheDocument();
+    expect(screen.getByText('Selected Score')).toBeInTheDocument();
+    expect(screen.getByText('Rank #1')).toBeInTheDocument();
+    const selectedBox = screen.getByText('Selected Score').closest('div');
+    expect(selectedBox).toHaveTextContent('0.875');
+    expect(selectedBox).toHaveTextContent('+0.250 vs p50');
+    const distributionHeader = screen.getByText('Similarity Score Distribution').parentElement;
+    expect(distributionHeader).toHaveTextContent('MIN 0.250');
+    expect(distributionHeader).toHaveTextContent('MEDIAN 0.625');
+    expect(distributionHeader).toHaveTextContent('MAX 0.875');
     expect(screen.getByText(/4 of 4 results carry a provider score/)).toBeInTheDocument();
+    const hint = screen.getByText('Click ticks to inspect the slate:');
+    expect(hint.parentElement).not.toHaveTextContent(/results carry/);
+    expect(
+      screen.getByText('Click ticks to inspect the slate:').parentElement,
+    ).not.toHaveTextContent('Interstellar');
+
+    // The rail exposes scroll arrows that move the card strip.
+    const railGroup = screen.getByRole('group', { name: 'Recommendation candidates' });
+    const scrollByMock = vi.fn();
+    Object.assign(railGroup, { scrollBy: scrollByMock });
+    await user.click(screen.getByRole('button', { name: 'Scroll recommendations right' }));
+    expect(scrollByMock).toHaveBeenCalledWith({ left: 352, behavior: 'smooth' });
+    await user.click(screen.getByRole('button', { name: 'Scroll recommendations left' }));
+    expect(scrollByMock).toHaveBeenCalledWith({ left: -352, behavior: 'smooth' });
+
+    // Hovering a tick previews that candidate in the hint line above the track.
+    const interstellarTick = screen.getByRole('button', { name: /#2 Interstellar.*0\.750/ });
+    fireEvent.mouseEnter(interstellarTick);
+    expect(screen.getByText('Click ticks to inspect the slate:')).toBeInTheDocument();
+    expect(screen.getByText('Interstellar (0.750)')).toBeInTheDocument();
+    expect(screen.getByText('Click ticks to inspect the slate:').parentElement).toHaveTextContent(
+      /Click ticks to inspect the slate:\s*Interstellar \(0\.750\)/,
+    );
+    fireEvent.mouseLeave(interstellarTick);
+    expect(screen.getByText('Click ticks to inspect the slate:')).toBeInTheDocument();
+    expect(screen.queryByText('Interstellar (0.750)')).not.toBeInTheDocument();
+    const inspectedPoster = document.querySelector('img[alt$="inspected recommendation"]');
+    expect(inspectedPoster?.parentElement).not.toHaveTextContent(/Score 0\./);
+
+    // Every candidate card in the rail carries its own green score.
+    expect(
+      within(screen.getByRole('button', { name: /Arrival poster/i })).getByText('0.875'),
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('button', { name: /Blade Runner 2049 poster/i })).getByText('0.500'),
+    ).toBeInTheDocument();
 
     // Offline evidence is clearly labelled and distinct from the served facts.
     expect(screen.getByText(/Reported by prj-ml-movie-data/)).toBeInTheDocument();
     expect(screen.getByText('NDCG@10')).toBeInTheDocument();
     expect(screen.getByText('0.127254')).toBeInTheDocument();
-    expect(screen.getByText('vs 0.069434 popularity (+83.27%)')).toBeInTheDocument();
+    expect(screen.getByText('vs 0.069434 popularity')).toBeInTheDocument();
+    expect(screen.getByText('+83.27% lift')).toBeInTheDocument();
     expect(
       screen.getByText(
         /FluxFae\/ml-movie-recommender-2026 @ 99f841bfc50630b60ff058e71653433516c10187/,
@@ -276,9 +318,17 @@ describe('RecommendationsPage', () => {
     expect(screen.queryByText(/preview/i)).not.toBeInTheDocument();
 
     // Select Rank #4 (Blade Runner 2049) from the horizontal rail.
-    await user.click(screen.getByRole('button', { name: /Blade Runner 2049/i }));
+    await user.click(screen.getByRole('button', { name: /Blade Runner 2049 poster/i }));
     expect(screen.getByText('Candidate #335984', { exact: false })).toBeInTheDocument();
-    expect(screen.getByText('Score 0.500')).toBeInTheDocument();
+    expect(screen.getByText('Rank #4')).toBeInTheDocument();
+    const updatedBox = screen.getByText('Selected Score').closest('div');
+    expect(updatedBox).toHaveTextContent('0.500');
+    expect(updatedBox).toHaveTextContent('-0.125 vs p50');
+
+    // Clicking a tick in the distribution track selects that candidate too.
+    await user.click(screen.getByRole('button', { name: /#2 Interstellar.*0\.750/ }));
+    expect(screen.getByText('Candidate #157336', { exact: false })).toBeInTheDocument();
+    expect(screen.getByText('Selected Score').closest('div')).toHaveTextContent('0.750');
 
     // Focus the inspected candidate title in the main hero.
     await user.click(screen.getByRole('link', { name: /Focus This Title/i }));
@@ -382,18 +432,35 @@ describe('RecommendationsPage', () => {
     expect(screen.getByText(/64 latent factors/)).toBeInTheDocument();
     expect(screen.getByText(/Generated 2026-12-04T11:07:01\.845617\+00:00/)).toBeInTheDocument();
 
+    // The offline snapshot lives in its own model-level section, not inside the candidate panel.
+    const panel = screen.getByRole('region', {
+      name: 'Recommender Evaluation and Explainability',
+    });
+    expect(within(panel).queryByText(/Offline Evaluation/)).not.toBeInTheDocument();
+    const offlineSection = screen.getByRole('region', { name: 'Model-Level Offline Evaluation' });
+    expect(
+      within(offlineSection).getByText('Offline Evaluation — Served by MLOps'),
+    ).toBeInTheDocument();
+
     expect(screen.getByText('0.127254')).toBeInTheDocument();
     expect(screen.getByText('0.09195')).toBeInTheDocument();
     expect(screen.getByText('0.103885')).toBeInTheDocument();
     expect(screen.getByText('0.092074')).toBeInTheDocument();
-    expect(screen.getByText('vs 0.069434 popularity (+83.27%)')).toBeInTheDocument();
-    expect(screen.getByText('vs 0.05113 popularity (+79.84%)')).toBeInTheDocument();
-    expect(screen.getByText('vs 0.056318 popularity (+84.46%)')).toBeInTheDocument();
+    expect(screen.getByText('+83.27% lift')).toBeInTheDocument();
+    expect(screen.getByText('+79.84% lift')).toBeInTheDocument();
+    expect(screen.getByText('+84.46% lift')).toBeInTheDocument();
+    expect(screen.getByText('vs 0.069434 popularity')).toBeInTheDocument();
+    expect(screen.getByText('vs 0.05113 popularity')).toBeInTheDocument();
+    expect(screen.getByText('vs 0.056318 popularity')).toBeInTheDocument();
     expect(screen.getByText('vs 0.016498 popularity')).toBeInTheDocument();
 
     expect(screen.getByText('Temporal Leakage Gate')).toBeInTheDocument();
     expect(screen.getByText('Baseline Beat Gate')).toBeInTheDocument();
     expect(screen.getAllByText('Passed')).toHaveLength(2);
+    expect(screen.getByText('Temporal Leakage Gate').closest('details')).not.toHaveAttribute(
+      'open',
+    );
+    expect(screen.getByText('Baseline Beat Gate').closest('details')).not.toHaveAttribute('open');
     expect(screen.getByText('Eligible users 279,577')).toBeInTheDocument();
     expect(screen.getByText('NDCG@10 0.127254 vs baseline 0.069434')).toBeInTheDocument();
     expect(screen.getByText('Precision@10 0.09195 vs baseline 0.05113')).toBeInTheDocument();
@@ -439,7 +506,8 @@ describe('RecommendationsPage', () => {
     expect(screen.getByText('Static Snapshot')).toBeInTheDocument();
     expect(screen.getByText('NDCG@10')).toBeInTheDocument();
     expect(screen.getByText('0.127254')).toBeInTheDocument();
-    expect(screen.getByText('vs 0.069434 popularity (+83.27%)')).toBeInTheDocument();
+    expect(screen.getByText('vs 0.069434 popularity')).toBeInTheDocument();
+    expect(screen.getByText('+83.27% lift')).toBeInTheDocument();
     expect(screen.getByText(/251,232 users x 8,971 items/)).toBeInTheDocument();
   });
 

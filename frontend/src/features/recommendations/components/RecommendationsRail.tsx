@@ -1,11 +1,21 @@
-import { AlertCircle, Cpu, Film, RefreshCw, Sparkles, Star } from 'lucide-react';
-import type { MovieSummary } from '@ml-movie/contracts';
+import {
+  AlertCircle,
+  ChevronLeft,
+  ChevronRight,
+  Cpu,
+  Film,
+  RefreshCw,
+  Sparkles,
+  Star,
+} from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import type { RecommendedMovie } from '@ml-movie/contracts';
 import { getTmdbImageUrl } from '../../../shared/api/client';
 
 interface RecommendationsRailProps {
-  movies: MovieSummary[];
+  movies: RecommendedMovie[];
   selectedMovieId: number | null;
-  onSelectMovie: (movie: MovieSummary) => void;
+  onSelectMovie: (movie: RecommendedMovie) => void;
   provider?: 'tmdb' | 'ml-model';
   isPending: boolean;
   isError: boolean;
@@ -22,6 +32,31 @@ export function RecommendationsRail({
   onRetry,
 }: RecommendationsRailProps) {
   const providerLabel = provider === 'ml-model' ? 'ML Engine' : 'TMDB Baseline';
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(false);
+
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) {
+      return;
+    }
+    setCanScrollLeft(el.scrollLeft > 4);
+    setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+  }, [movies.length, isPending, isError]);
+
+  function updateScrollState() {
+    const el = scrollRef.current;
+    if (!el) {
+      return;
+    }
+    setCanScrollLeft(el.scrollLeft > 4);
+    setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+  }
+
+  function handleScrollByCards(direction: 1 | -1) {
+    scrollRef.current?.scrollBy?.({ left: direction * 352, behavior: 'smooth' });
+  }
 
   return (
     <section className="space-y-4">
@@ -37,12 +72,34 @@ export function RecommendationsRail({
           </p>
         </div>
 
-        {provider && (
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-flux-border bg-flux-surface px-3 py-1 font-mono text-xs text-flux-muted">
-            <Cpu className="h-3.5 w-3.5 text-flux-sage" />
-            <span>{providerLabel}</span>
-          </span>
-        )}
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            aria-label="Scroll recommendations left"
+            onClick={() => handleScrollByCards(-1)}
+            className={`inline-flex h-8 w-8 items-center justify-center rounded-full border border-flux-border bg-flux-surface text-flux-muted transition-colors hover:border-flux-magenta/60 hover:text-flux-white ${
+              canScrollLeft ? '' : 'opacity-40'
+            }`}
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            aria-label="Scroll recommendations right"
+            onClick={() => handleScrollByCards(1)}
+            className={`inline-flex h-8 w-8 items-center justify-center rounded-full border border-flux-border bg-flux-surface text-flux-muted transition-colors hover:border-flux-magenta/60 hover:text-flux-white ${
+              canScrollRight ? '' : 'opacity-40'
+            }`}
+          >
+            <ChevronRight className="h-4 w-4" />
+          </button>
+          {provider && (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-flux-border bg-flux-surface px-3 py-1 font-mono text-xs text-flux-muted">
+              <Cpu className="h-3.5 w-3.5 text-flux-sage" />
+              <span>{providerLabel}</span>
+            </span>
+          )}
+        </div>
       </div>
 
       {isPending ? (
@@ -85,7 +142,13 @@ export function RecommendationsRail({
           No recommendations returned for this movie yet.
         </div>
       ) : (
-        <div className="flex snap-x gap-4 overflow-x-auto pb-3">
+        <div
+          ref={scrollRef}
+          role="group"
+          aria-label="Recommendation candidates"
+          onScroll={updateScrollState}
+          className="flex snap-x gap-4 overflow-x-auto pb-3 [scrollbar-color:var(--color-flux-magenta)_var(--color-flux-dark-gray)] [scrollbar-width:thin] [&::-webkit-scrollbar]:h-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-flux-magenta/70 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-flux-dark-gray"
+        >
           {movies.map((movie, index) => {
             const posterUrl = getTmdbImageUrl(movie.posterPath, 'w342');
             const releaseYear = movie.releaseDate ? movie.releaseDate.slice(0, 4) : 'N/A';
@@ -139,9 +202,16 @@ export function RecommendationsRail({
                   >
                     {movie.title}
                   </h3>
-                  <p className="font-mono text-[11px] tabular-nums text-flux-muted">
-                    {releaseYear}
-                  </p>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-mono text-[11px] tabular-nums text-flux-muted">
+                      {releaseYear}
+                    </p>
+                    {typeof movie.score === 'number' && (
+                      <p className="font-mono text-[11px] font-semibold tabular-nums text-flux-success">
+                        {movie.score.toFixed(3)}
+                      </p>
+                    )}
+                  </div>
                 </div>
               </button>
             );
