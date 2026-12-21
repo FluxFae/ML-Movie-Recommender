@@ -3,61 +3,209 @@ import {
   ArrowUpRight,
   BarChart3,
   CheckCircle2,
+  Database,
   Film,
   FlaskConical,
   Layers,
   Star,
 } from 'lucide-react';
-import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import type { MovieDetail, MovieSummary } from '@ml-movie/contracts';
+import type { MovieDetail, RecommendedMovie } from '@ml-movie/contracts';
 import { getTmdbImageUrl } from '../../../shared/api/client';
 import {
-  TOP_K_OPTIONS,
-  buildRecommenderEvaluation,
-  type TopKValue,
+  buildServedRecommendationFacts,
+  type ServedScoreStats,
 } from '../utils/recommenderEvaluation';
+import { RECOMMENDER_OFFLINE_EVIDENCE } from '../utils/recommenderOfflineEvidence';
 
 interface RecommendationEvaluationPanelProps {
   anchorMovie: MovieDetail;
-  selectedMovie: MovieSummary | null;
+  selectedMovie: RecommendedMovie | null;
   selectedRank: number;
-  totalRecommendations: number;
-  genreMap: ReadonlyMap<number, string>;
+  recommendations: readonly RecommendedMovie[];
+  provider?: 'tmdb' | 'ml-model';
+  modelVersion?: string;
 }
 
-function formatPercent(value: number): string {
-  return `${(value * 100).toFixed(1)}%`;
+const integerFormatter = new Intl.NumberFormat('en-US');
+
+function formatInteger(value: number): string {
+  return integerFormatter.format(value);
+}
+
+function formatScore(value: number): string {
+  return value.toFixed(3);
+}
+
+function ScoreTile({ label, value, hint }: { label: string; value: string; hint: string }) {
+  return (
+    <div className="rounded-lg border border-flux-border bg-flux-charcoal/70 p-3.5">
+      <p className="font-mono text-[11px] uppercase tracking-wider text-flux-muted">{label}</p>
+      <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-flux-white">{value}</p>
+      <p className="mt-1 font-mono text-[11px] text-flux-muted">{hint}</p>
+    </div>
+  );
+}
+
+function ScoreDistribution({
+  stats,
+  selectedScore,
+}: {
+  stats: ServedScoreStats;
+  selectedScore: number | null;
+}) {
+  return (
+    <div className="rounded-lg border border-flux-border bg-flux-charcoal/70 p-3.5">
+      <p className="font-mono text-[11px] uppercase tracking-wider text-flux-muted">
+        Similarity Score Distribution
+      </p>
+      <div className="mt-2 grid grid-cols-3 gap-3">
+        <div>
+          <p className="font-mono text-[11px] uppercase tracking-wider text-flux-muted">Min</p>
+          <p className="mt-0.5 font-mono text-lg font-bold tabular-nums text-flux-white">
+            {formatScore(stats.min)}
+          </p>
+        </div>
+        <div>
+          <p className="font-mono text-[11px] uppercase tracking-wider text-flux-muted">Median</p>
+          <p className="mt-0.5 font-mono text-lg font-bold tabular-nums text-flux-white">
+            {formatScore(stats.median)}
+          </p>
+        </div>
+        <div>
+          <p className="font-mono text-[11px] uppercase tracking-wider text-flux-muted">Max</p>
+          <p className="mt-0.5 font-mono text-lg font-bold tabular-nums text-flux-white">
+            {formatScore(stats.max)}
+          </p>
+        </div>
+      </div>
+      <p className="mt-2 font-mono text-[11px] text-flux-muted">
+        <span>
+          {stats.scoredCount} of {stats.totalCount} results carry a provider score (cosine
+          similarity, 0..1).
+        </span>{' '}
+        <span>
+          {selectedScore !== null
+            ? `Selected candidate: ${formatScore(selectedScore)}.`
+            : 'Selected candidate carries no score.'}
+        </span>
+      </p>
+    </div>
+  );
+}
+
+function OfflineEvaluationBlock() {
+  const evidence = RECOMMENDER_OFFLINE_EVIDENCE;
+  const { holdout, dataset } = evidence;
+
+  return (
+    <div className="space-y-3 border-t border-flux-border pt-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="flex items-center gap-2 font-mono text-xs uppercase tracking-wider text-flux-muted">
+          <Layers className="h-3.5 w-3.5 text-flux-magenta" />
+          Offline Evaluation — Reported by {evidence.providerLabel}
+        </h3>
+        <span className="rounded-full border border-flux-sage/40 bg-flux-sage/10 px-2 py-0.5 font-mono text-[10px] text-flux-sage">
+          Offline Evidence
+        </span>
+      </div>
+
+      <p className="break-words font-mono text-[11px] text-flux-muted">
+        Provenance: {evidence.artifactRepository} @ {evidence.artifactCommit} (dataset artifact,
+        model_version {evidence.modelVersion}). Source: {evidence.sourceDocument}{' '}
+        {evidence.sourceSection}, snapshot {evidence.sourceSnapshot}.
+      </p>
+
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {evidence.holdoutMetrics.map((metric) => (
+          <div
+            key={metric.id}
+            className="rounded-lg border border-flux-border bg-flux-charcoal/70 p-3.5"
+          >
+            <p className="font-mono text-[11px] uppercase tracking-wider text-flux-muted">
+              {metric.label}
+            </p>
+            <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-flux-white">
+              {metric.recommended}
+            </p>
+            <p className="mt-1 font-mono text-[11px] text-flux-muted">
+              vs {metric.popularityBaseline} popularity
+              {metric.reportedDelta ? ` (${metric.reportedDelta})` : ''}
+            </p>
+          </div>
+        ))}
+      </div>
+
+      <ul className="grid gap-1.5 font-mono text-[11px] text-flux-muted sm:grid-cols-2">
+        <li>
+          Training matrix: {formatInteger(dataset.trainingUsers)} users x{' '}
+          {formatInteger(dataset.trainingItems)} items
+        </li>
+        <li>{formatInteger(dataset.positiveInteractions)} positive interactions</li>
+        <li>{formatInteger(dataset.linkedRatings)} linked ratings</li>
+        <li>
+          {formatInteger(holdout.evaluatedUsers)} evaluated users at K = {holdout.cutoffK}
+        </li>
+        <li>
+          Export: {formatInteger(dataset.itemToItemRows)} item-to-item rows,{' '}
+          {dataset.neighboursPerItem} neighbours per item
+        </li>
+        <li>Latent factors: {dataset.latentFactors} per item</li>
+        <li>
+          Coverage: {formatInteger(dataset.servedMovies)} of {formatInteger(dataset.catalogMovies)}{' '}
+          catalog movies ({dataset.servedCoveragePercent}%)
+        </li>
+      </ul>
+
+      <p className="font-mono text-[11px] text-flux-muted">
+        {holdout.split}; positives are {holdout.positives}; {holdout.itemFloor}; {holdout.userFloor}
+        ; scored at K = {holdout.cutoffK} against a popularity baseline on the identical holdout.
+      </p>
+
+      <p className="flex items-start gap-1.5 font-mono text-[11px] text-flux-muted">
+        <Database className="mt-0.5 h-3 w-3 shrink-0 text-flux-sage" />
+        <span>{evidence.provenanceNote}</span>
+      </p>
+    </div>
+  );
 }
 
 export function RecommendationEvaluationPanel({
   anchorMovie,
   selectedMovie,
   selectedRank,
-  totalRecommendations,
-  genreMap,
+  recommendations,
+  provider,
+  modelVersion,
 }: RecommendationEvaluationPanelProps) {
-  const [k, setK] = useState<TopKValue>(5);
-
   if (!selectedMovie) {
     return (
-      <section className="rounded-xl border border-flux-border bg-flux-surface p-6 text-sm text-flux-muted">
-        Select a recommended title from the rail above to inspect why it entered the Top-K list and
-        view Precision@K / Recall@K evaluation metrics.
+      <section
+        aria-label="Recommender Evaluation and Explainability"
+        className="space-y-6 rounded-xl border border-flux-border bg-flux-surface p-6 shadow-[0_6px_20px_rgba(107,31,63,0.12)]"
+      >
+        <p className="text-sm text-flux-muted">
+          Select a recommended title from the rail above to inspect the served recommendation facts
+          for “{anchorMovie.title}”.
+        </p>
+        <OfflineEvaluationBlock />
       </section>
     );
   }
 
-  const evaluation = buildRecommenderEvaluation(
-    anchorMovie,
-    selectedMovie,
-    selectedRank,
-    totalRecommendations,
-    k,
-    genreMap,
-  );
+  const facts = buildServedRecommendationFacts({
+    provider,
+    modelVersion,
+    results: recommendations,
+    selectedMovieId: selectedMovie.id,
+  });
   const posterUrl = getTmdbImageUrl(selectedMovie.posterPath, 'w500');
   const releaseYear = selectedMovie.releaseDate ? selectedMovie.releaseDate.slice(0, 4) : 'N/A';
+  const noScoresHeadline = 'No Similarity Scores In This Response';
+  const noScoresDetail =
+    facts.provider === 'tmdb'
+      ? `${facts.providerLabel} does not return per-item cosine similarity scores, so no score statistics are shown.`
+      : 'This response carried no per-item score fields, so no score statistics are shown.';
 
   return (
     <section
@@ -81,18 +229,27 @@ export function RecommendationEvaluationPanel({
             )}
 
             <span className="absolute left-2.5 top-2.5 rounded-full border border-flux-magenta/50 bg-flux-wine/90 px-2.5 py-0.5 font-mono text-xs font-semibold tabular-nums text-flux-white">
-              Rank #{evaluation.rank}
+              Rank #{selectedRank}
             </span>
 
             <span
               className={`absolute bottom-2.5 left-2.5 inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-semibold ${
-                evaluation.inTopK
+                facts.selectedScore !== null
                   ? 'border-flux-success/50 bg-flux-charcoal/90 text-flux-success'
-                  : 'border-flux-warning/50 bg-flux-charcoal/90 text-flux-warning'
+                  : 'border-flux-border bg-flux-charcoal/90 text-flux-muted'
               }`}
             >
-              <CheckCircle2 className="h-3 w-3" />
-              {evaluation.inTopK ? `In Top-${k}` : `Outside Top-${k}`}
+              {facts.selectedScore !== null ? (
+                <>
+                  <CheckCircle2 className="h-3 w-3" />
+                  <span>Score {formatScore(facts.selectedScore)}</span>
+                </>
+              ) : (
+                <>
+                  <BarChart3 className="h-3 w-3" />
+                  <span>No Similarity Score</span>
+                </>
+              )}
             </span>
           </div>
 
@@ -124,184 +281,79 @@ export function RecommendationEvaluationPanel({
         </div>
 
         <div className="space-y-6">
-          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-flux-border pb-4">
-            <div className="space-y-1">
-              <div className="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-wider text-flux-magenta">
-                <BarChart3 className="h-3.5 w-3.5" />
-                Why This Entered Top-{k}
-              </div>
-              <h2 className="text-xl font-bold tracking-tight text-flux-white">
-                Recommender Evaluation &amp; Explainability
-              </h2>
-              <p className="flex items-center gap-1.5 text-xs text-flux-muted">
-                <FlaskConical className="h-3.5 w-3.5 text-flux-terracotta" />
-                <span>
-                  {evaluation.testSplitLabel} • Telemetry preview ready for MLOps integration
-                </span>
-              </p>
+          <div className="space-y-1 border-b border-flux-border pb-4">
+            <div className="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-wider text-flux-magenta">
+              <BarChart3 className="h-3.5 w-3.5" />
+              Live Serving Telemetry
             </div>
-
-            <div
-              role="group"
-              aria-label="Select K cutoff"
-              className="inline-flex items-center gap-1 rounded-lg border border-flux-border bg-flux-charcoal p-1"
-            >
-              {TOP_K_OPTIONS.map((option) => {
-                const isActive = option === k;
-                return (
-                  <button
-                    key={option}
-                    type="button"
-                    aria-pressed={isActive}
-                    onClick={() => setK(option)}
-                    className={`rounded-md px-3 py-1.5 font-mono text-xs font-semibold transition-colors ${
-                      isActive
-                        ? 'bg-flux-wine text-flux-white shadow-[0_2px_8px_rgba(107,31,63,0.4)]'
-                        : 'text-flux-muted hover:text-flux-white'
-                    }`}
-                  >
-                    K = {option}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="rounded-lg border border-flux-border bg-flux-charcoal/70 p-3.5">
-              <p className="font-mono text-[11px] uppercase tracking-wider text-flux-muted">
-                Precision@{k}
-              </p>
-              <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-flux-white">
-                {formatPercent(evaluation.precisionAtK)}
-              </p>
-              <p className="mt-1 font-mono text-[11px] text-flux-sage">
-                {evaluation.confusionMatrix.truePositives} / {k} hits
-              </p>
-            </div>
-
-            <div className="rounded-lg border border-flux-border bg-flux-charcoal/70 p-3.5">
-              <p className="font-mono text-[11px] uppercase tracking-wider text-flux-muted">
-                Recall@{k}
-              </p>
-              <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-flux-white">
-                {formatPercent(evaluation.recallAtK)}
-              </p>
-              <p className="mt-1 font-mono text-[11px] text-flux-muted">
-                of {evaluation.confusionMatrix.totalRelevantInTestSplit} relevant
-              </p>
-            </div>
-
-            <div className="rounded-lg border border-flux-border bg-flux-charcoal/70 p-3.5">
-              <p className="font-mono text-[11px] uppercase tracking-wider text-flux-muted">
-                NDCG@{k}
-              </p>
-              <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-flux-white">
-                {evaluation.ndcgAtK.toFixed(2)}
-              </p>
-              <p className="mt-1 font-mono text-[11px] text-flux-muted">Rank discount</p>
-            </div>
-
-            <div className="rounded-lg border border-flux-border bg-flux-charcoal/70 p-3.5">
-              <p className="font-mono text-[11px] uppercase tracking-wider text-flux-muted">
-                Candidate Fit
-              </p>
-              <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-flux-magenta">
-                {formatPercent(evaluation.compositeScore)}
-              </p>
-              <p className="mt-1 font-mono text-[11px] text-flux-muted">
-                Rank #{evaluation.rank} / {totalRecommendations}
-              </p>
-            </div>
-          </div>
-
-          <div className="space-y-2.5">
-            <h3 className="flex items-center gap-2 font-mono text-xs uppercase tracking-wider text-flux-muted">
-              <Layers className="h-3.5 w-3.5 text-flux-magenta" />
-              Test Split Evaluation Matrix (Top-{k})
-            </h3>
-            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-              <div className="rounded-lg border border-flux-success/30 bg-flux-success/10 p-3">
-                <p className="font-mono text-[11px] text-flux-success">True Positives (TP)</p>
-                <p className="mt-1 font-mono text-lg font-bold tabular-nums text-flux-white">
-                  {evaluation.confusionMatrix.truePositives}
-                </p>
-              </div>
-              <div className="rounded-lg border border-flux-warning/30 bg-flux-warning/10 p-3">
-                <p className="font-mono text-[11px] text-flux-warning">False Positives (FP)</p>
-                <p className="mt-1 font-mono text-lg font-bold tabular-nums text-flux-white">
-                  {evaluation.confusionMatrix.falsePositives}
-                </p>
-              </div>
-              <div className="rounded-lg border border-flux-border bg-flux-charcoal/70 p-3">
-                <p className="font-mono text-[11px] text-flux-muted">False Negatives (FN)</p>
-                <p className="mt-1 font-mono text-lg font-bold tabular-nums text-flux-white">
-                  {evaluation.confusionMatrix.falseNegatives}
-                </p>
-              </div>
-              <div className="rounded-lg border border-flux-border bg-flux-charcoal/70 p-3">
-                <p className="font-mono text-[11px] text-flux-muted">Test Split Relevant</p>
-                <p className="mt-1 font-mono text-lg font-bold tabular-nums text-flux-white">
-                  {evaluation.confusionMatrix.totalRelevantInTestSplit}
-                </p>
-              </div>
-            </div>
+            <h2 className="text-xl font-bold tracking-tight text-flux-white">
+              Recommender Evaluation &amp; Explainability
+            </h2>
+            <p className="flex items-center gap-1.5 text-xs text-flux-muted">
+              <FlaskConical className="h-3.5 w-3.5 text-flux-terracotta" />
+              <span>
+                Served facts from this recommendations response, plus offline holdout evidence
+                reported by {RECOMMENDER_OFFLINE_EVIDENCE.providerLabel}.
+              </span>
+            </p>
           </div>
 
           <div className="space-y-3">
             <h3 className="flex items-center gap-2 font-mono text-xs uppercase tracking-wider text-flux-muted">
               <Activity className="h-3.5 w-3.5 text-flux-magenta" />
-              Signal Breakdown vs “{anchorMovie.title}”
+              Served Now — This Response
             </h3>
 
-            <div className="space-y-2.5">
-              {evaluation.featureBreakdown.map((feature) => {
-                const scorePct = Math.round(feature.score * 100);
-                const weightedPct = (feature.weightedContribution * 100).toFixed(1);
-                return (
-                  <div
-                    key={feature.id}
-                    className="rounded-lg border border-flux-border bg-flux-charcoal/70 p-3"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-xs font-semibold text-flux-white">
-                          {feature.label}
-                        </span>
-                        <span
-                          className={`rounded-full border px-2 py-0.5 font-mono text-[10px] ${
-                            feature.source === 'live-metadata'
-                              ? 'border-flux-sage/40 bg-flux-sage/10 text-flux-sage'
-                              : 'border-flux-terracotta/40 bg-flux-terracotta/10 text-flux-terracotta'
-                          }`}
-                        >
-                          {feature.source === 'live-metadata' ? 'Live Metadata' : 'MLOps Preview'}
-                        </span>
-                      </div>
-
-                      <span className="font-mono text-xs tabular-nums text-flux-white">
-                        {scorePct}%{' '}
-                        <span className="text-flux-muted">
-                          (w {(feature.weight * 100).toFixed(0)}% → +{weightedPct} pts)
-                        </span>
-                      </span>
-                    </div>
-
-                    <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-flux-dark-gray">
-                      <div
-                        className="h-full rounded-full bg-gradient-to-r from-flux-wine to-flux-magenta transition-all duration-300"
-                        style={{ width: `${scorePct}%` }}
-                      />
-                    </div>
-
-                    <p className="mt-1.5 font-mono text-[11px] text-flux-muted">
-                      {feature.rawDetail}
-                    </p>
-                  </div>
-                );
-              })}
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <ScoreTile
+                label="Provider"
+                value={facts.providerLabel}
+                hint={
+                  facts.isModelBacked
+                    ? 'Model-backed recommendations'
+                    : facts.provider === 'tmdb'
+                      ? 'Fallback provider, no model'
+                      : 'Response not reported yet'
+                }
+              />
+              <ScoreTile
+                label="Model Version"
+                value={facts.modelVersion ?? 'Not reported'}
+                hint={
+                  facts.modelVersion
+                    ? 'Reported by the serving provider'
+                    : 'Provider did not report a model version'
+                }
+              />
+              <ScoreTile
+                label="Results"
+                value={formatInteger(facts.resultCount)}
+                hint="returned for this movie"
+              />
+              <ScoreTile
+                label="Similarity Scores"
+                value={
+                  facts.scoreStats
+                    ? `${facts.scoreStats.scoredCount} / ${facts.scoreStats.totalCount}`
+                    : 'No scores'
+                }
+                hint={facts.scoreStats ? 'items with a provider score' : 'no per-item score fields'}
+              />
             </div>
+
+            {facts.scoreStats ? (
+              <ScoreDistribution stats={facts.scoreStats} selectedScore={facts.selectedScore} />
+            ) : (
+              <div className="rounded-lg border border-flux-warning/30 bg-flux-warning/10 p-3.5">
+                <p className="font-mono text-[11px] uppercase tracking-wider text-flux-warning">
+                  {noScoresHeadline}
+                </p>
+                <p className="mt-1 text-xs text-flux-muted">{noScoresDetail}</p>
+              </div>
+            )}
           </div>
+
+          <OfflineEvaluationBlock />
         </div>
       </div>
     </section>

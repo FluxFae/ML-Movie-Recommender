@@ -2,7 +2,7 @@ import { AlertCircle, RefreshCw } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import type { MovieListType } from '@ml-movie/contracts';
-import { useCatalog, useGenres } from '../catalog/hooks/useCatalog';
+import { useCatalog } from '../catalog/hooks/useCatalog';
 import {
   useAddMovieListItem,
   useRemoveMovieListItem,
@@ -43,20 +43,11 @@ export function RecommendationsPage() {
 
   const detailQuery = useMovieDetail(activeMovieId);
   const recommendationsQuery = useMovieRecommendations(activeMovieId);
-  const genresQuery = useGenres();
   const userSettingsQuery = useUserSettings();
   const addListMutation = useAddMovieListItem();
   const removeListMutation = useRemoveMovieListItem();
 
   const [selectedRecId, setSelectedRecId] = useState<number | null>(null);
-
-  const genreMap = useMemo(() => {
-    const map = new Map<number, string>();
-    for (const genre of genresQuery.data?.genres ?? []) {
-      map.set(genre.id, genre.name);
-    }
-    return map;
-  }, [genresQuery.data]);
 
   const isResolvingMovie = needsCatalogFallback && fallbackCatalogQuery.isPending;
 
@@ -174,8 +165,9 @@ export function RecommendationsPage() {
           anchorMovie={focusedMovie}
           selectedMovie={selectedRecommendation}
           selectedRank={selectedRank}
-          totalRecommendations={recommendations.length}
-          genreMap={genreMap}
+          recommendations={recommendations}
+          provider={recommendationsQuery.data?.provider}
+          modelVersion={recommendationsQuery.data?.modelVersion}
         />
       )}
     </div>

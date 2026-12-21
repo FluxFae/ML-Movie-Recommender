@@ -33,7 +33,7 @@ export function RecommendationsRail({
           </h2>
           <p className="text-xs text-flux-muted">
             Top 10 related films served behind the RecommendationProvider port. Click any title to
-            inspect its Top-K evaluation below.
+            inspect the served recommendation facts below.
           </p>
         </div>
 

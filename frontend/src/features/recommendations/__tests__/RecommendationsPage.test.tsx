@@ -55,7 +55,7 @@ describe('RecommendationsPage', () => {
     });
   });
 
-  it('renders focused movie details, selects recommendations into the evaluation panel, and supports K cutoff switching', async () => {
+  it('renders focused movie details, served recommendation facts with scores, offline evidence, and selects candidates into the panel', async () => {
     vi.spyOn(apiClient, 'fetchMovieDetail').mockImplementation(async (movieId: number) =>
       movieId === 693134
         ? {
@@ -95,7 +95,8 @@ describe('RecommendationsPage', () => {
     vi.spyOn(apiClient, 'fetchMovieRecommendations').mockImplementation(
       async (movieId: number) => ({
         movieId,
-        provider: 'tmdb',
+        provider: 'ml-model',
+        modelVersion: 'mmd-rec-v1',
         results:
           movieId === 693134
             ? [
@@ -109,6 +110,7 @@ describe('RecommendationsPage', () => {
                   releaseDate: '2016-11-10',
                   voteAverage: 7.6,
                   genreIds: [878, 18],
+                  score: 0.875,
                 },
                 {
                   id: 157336,
@@ -119,6 +121,7 @@ describe('RecommendationsPage', () => {
                   releaseDate: '2014-11-05',
                   voteAverage: 8.4,
                   genreIds: [878, 12],
+                  score: 0.75,
                 },
                 {
                   id: 76341,
@@ -129,6 +132,7 @@ describe('RecommendationsPage', () => {
                   releaseDate: '2015-05-13',
                   voteAverage: 7.6,
                   genreIds: [12],
+                  score: 0.25,
                 },
                 {
                   id: 335984,
@@ -139,6 +143,7 @@ describe('RecommendationsPage', () => {
                   releaseDate: '2017-10-04',
                   voteAverage: 7.6,
                   genreIds: [878, 18],
+                  score: 0.5,
                 },
               ]
             : [],
@@ -152,34 +157,118 @@ describe('RecommendationsPage', () => {
       await screen.findByRole('heading', { name: 'Dune: Part Two', level: 1 }),
     ).toBeInTheDocument();
     expect(screen.getByText('2h 46m')).toBeInTheDocument();
-    expect(screen.getByText('TMDB Baseline')).toBeInTheDocument();
+    expect(screen.getByText('ML Engine')).toBeInTheDocument();
     expect(screen.queryByText('AI Discovery Chat')).not.toBeInTheDocument();
 
-    // Rank #1 (Arrival) is selected by default in the evaluation panel.
-    expect(await screen.findByText('Precision@5')).toBeInTheDocument();
-    expect(screen.getByText('Recall@5')).toBeInTheDocument();
-    expect(screen.getByText('In Top-5')).toBeInTheDocument();
-    expect(screen.getByText('Genre Overlap (Jaccard)')).toBeInTheDocument();
+    // Served-now facts come from the actual recommendations payload (Rank #1 selected).
+    expect(await screen.findByText('Served Now — This Response')).toBeInTheDocument();
+    expect(screen.getByText('ML Engine (ml-model)')).toBeInTheDocument();
+    expect(screen.getByText('mmd-rec-v1')).toBeInTheDocument();
+    expect(screen.getByText('Score 0.875')).toBeInTheDocument();
+    expect(screen.getByText('0.250')).toBeInTheDocument();
+    expect(screen.getByText('0.625')).toBeInTheDocument();
+    expect(screen.getByText('0.875')).toBeInTheDocument();
+    expect(screen.getByText(/4 of 4 results carry a provider score/)).toBeInTheDocument();
+
+    // Offline evidence is clearly labelled and distinct from the served facts.
+    expect(screen.getByText(/Reported by prj-ml-movie-data/)).toBeInTheDocument();
+    expect(screen.getByText('NDCG@10')).toBeInTheDocument();
+    expect(screen.getByText('0.127254')).toBeInTheDocument();
+    expect(screen.getByText('vs 0.069434 popularity (+83.27%)')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /FluxFae\/ml-movie-recommender-2026 @ 99f841bfc50630b60ff058e71653433516c10187/,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/251,232 users x 8,971 items/)).toBeInTheDocument();
+    expect(screen.getByText(/10,000 evaluated users at K = 10/)).toBeInTheDocument();
+
+    // The simulated preview metrics and labels are gone.
+    expect(screen.queryByText(/mlops-preview/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/MLOps pending/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/genre overlap/i)).not.toBeInTheDocument();
+    expect(screen.queryByText('Precision@5')).not.toBeInTheDocument();
+    expect(screen.queryByText('Recall@5')).not.toBeInTheDocument();
+    expect(screen.queryByText('NDCG@5')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Test Split Evaluation Matrix/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/preview/i)).not.toBeInTheDocument();
 
     // Select Rank #4 (Blade Runner 2049) from the horizontal rail.
     await user.click(screen.getByRole('button', { name: /Blade Runner 2049/i }));
     expect(screen.getByText('Candidate #335984', { exact: false })).toBeInTheDocument();
-
-    // Switch K cutoff to 3 -> Rank #4 moves outside Top-3.
-    await user.click(screen.getByRole('button', { name: 'K = 3' }));
-    expect(screen.getByText('Precision@3')).toBeInTheDocument();
-    expect(screen.getByText('Outside Top-3')).toBeInTheDocument();
-
-    // Switch K cutoff to 10 -> Rank #4 is back inside Top-10.
-    await user.click(screen.getByRole('button', { name: 'K = 10' }));
-    expect(screen.getByText('Precision@10')).toBeInTheDocument();
-    expect(screen.getByText('In Top-10')).toBeInTheDocument();
+    expect(screen.getByText('Score 0.500')).toBeInTheDocument();
 
     // Focus the inspected candidate title in the main hero.
     await user.click(screen.getByRole('link', { name: /Focus This Title/i }));
     expect(
       await screen.findByRole('heading', { name: 'Blade Runner 2049', level: 1 }),
     ).toBeInTheDocument();
+  });
+
+  it('states plainly that TMDB fallback responses carry no similarity scores', async () => {
+    vi.spyOn(apiClient, 'fetchMovieDetail').mockResolvedValue({
+      id: 693134,
+      title: 'Dune: Part Two',
+      overview: 'Paul Atreides unites with Chani and the Fremen.',
+      posterPath: '/dune.jpg',
+      backdropPath: null,
+      releaseDate: '2024-02-27',
+      voteAverage: 8.3,
+      genreIds: [878, 12],
+      runtime: 166,
+      genres: [{ id: 878, name: 'Science Fiction' }],
+      originalLanguage: 'en',
+      voteCount: 5400,
+    });
+
+    vi.spyOn(apiClient, 'fetchMovieRecommendations').mockResolvedValue({
+      movieId: 693134,
+      provider: 'tmdb',
+      results: [
+        {
+          id: 329865,
+          title: 'Arrival',
+          overview: 'A linguist works with the military to communicate with alien lifeforms.',
+          posterPath: '/arrival.jpg',
+          backdropPath: null,
+          releaseDate: '2016-11-10',
+          voteAverage: 7.6,
+          genreIds: [878, 18],
+        },
+        {
+          id: 157336,
+          title: 'Interstellar',
+          overview: 'Explorers travel through a wormhole.',
+          posterPath: '/interstellar.jpg',
+          backdropPath: null,
+          releaseDate: '2014-11-05',
+          voteAverage: 8.4,
+          genreIds: [878, 12],
+        },
+      ],
+    });
+
+    renderRecommendations('/recommendations/693134');
+
+    expect(await screen.findByText('Served Now — This Response')).toBeInTheDocument();
+    expect(screen.getByText('TMDB Fallback (tmdb)')).toBeInTheDocument();
+    expect(screen.getByText('Not reported')).toBeInTheDocument();
+    expect(screen.getByText('No scores')).toBeInTheDocument();
+    expect(screen.getByText('No Similarity Scores In This Response')).toBeInTheDocument();
+    expect(
+      screen.getByText(/TMDB Fallback \(tmdb\) does not return per-item cosine similarity scores/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Median')).not.toBeInTheDocument();
+    expect(screen.queryByText('Min')).not.toBeInTheDocument();
+    expect(screen.queryByText('Max')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Score 0\./)).not.toBeInTheDocument();
+    expect(screen.queryByText('0.000')).not.toBeInTheDocument();
+
+    // Offline evidence still renders and stays labelled as offline.
+    expect(screen.getByText(/Reported by prj-ml-movie-data/)).toBeInTheDocument();
+    expect(screen.getByText('NDCG@10')).toBeInTheDocument();
+    expect(screen.queryByText(/mlops-preview/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/genre overlap/i)).not.toBeInTheDocument();
   });
 
   it('falls back to the first catalog movie when opened directly without a movieId', async () => {
