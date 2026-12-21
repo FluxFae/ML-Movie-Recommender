@@ -34,7 +34,7 @@ function toRecommendedMovie(detail: MovieDetail, score: number): RecommendedMovi
 }
 
 export interface MlopsRecommendationOptions {
-  /** Used when the MLOps cascade answers `strategy: "none"` (decision D5). */
+  /** Used when the MLOps cascade answers `strategy: "none"` or the MLOps call fails (D5). */
   fallback?: RecommendationProvider;
   limit?: number;
 }
@@ -46,24 +46,38 @@ export function createMlopsRecommendationAdapter(
 ): RecommendationProvider {
   const limit = options.limit ?? 10;
 
+  const fallback = (
+    movieId: number,
+  ): Promise<RecommendationsResponse> | RecommendationsResponse => {
+    if (options.fallback) {
+      return options.fallback.getRecommendations(movieId);
+    }
+    return { movieId, provider: 'tmdb', results: [] };
+  };
+
   return {
     async getRecommendations(movieId: number): Promise<RecommendationsResponse> {
-      const raw = await client.request('GET', `/v1/recommendations/${movieId}?limit=${limit}`);
-      const parsed = RecommendationWireSchema.safeParse(raw);
-      if (!parsed.success) {
-        throw new MlopsError(
-          'mlops_invalid_response',
-          'MLOps recommendations payload is invalid: response does not match the pinned wire shape',
-          200,
-        );
+      let payload: RecommendationWirePayload;
+      try {
+        const raw = await client.request('GET', `/v1/recommendations/${movieId}?limit=${limit}`);
+        const parsed = RecommendationWireSchema.safeParse(raw);
+        if (!parsed.success) {
+          throw new MlopsError(
+            'mlops_invalid_response',
+            'MLOps recommendations payload is invalid: response does not match the pinned wire shape',
+            200,
+          );
+        }
+        payload = parsed.data;
+      } catch (error) {
+        if (error instanceof MlopsError) {
+          return fallback(movieId);
+        }
+        throw error;
       }
-      const payload = parsed.data;
 
       if (payload.strategy === 'none') {
-        if (options.fallback) {
-          return options.fallback.getRecommendations(movieId);
-        }
-        return { movieId, provider: 'tmdb', results: [] };
+        return fallback(movieId);
       }
 
       const hydrated = await Promise.allSettled(

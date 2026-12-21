@@ -41,7 +41,13 @@ function tmdbRecommendations() {
   };
 }
 
-function makeFetch(options: { strategy?: string; failId?: number } = {}) {
+function makeFetch(
+  options: {
+    strategy?: string;
+    failId?: number;
+    recommendationsFailure?: 'http500' | 'malformed' | 'network';
+  } = {},
+) {
   const calls: CapturedCall[] = [];
   const strategy = options.strategy ?? 'neighbours';
   const fetchFn = (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -53,6 +59,15 @@ function makeFetch(options: { strategy?: string; failId?: number } = {}) {
     calls.push({ url, method: init?.method ?? 'GET', headers });
 
     if (url.includes('/v1/recommendations/')) {
+      if (options.recommendationsFailure === 'network') {
+        throw new TypeError('fetch failed');
+      }
+      if (options.recommendationsFailure === 'http500') {
+        return new Response('upstream error', { status: 500 });
+      }
+      if (options.recommendationsFailure === 'malformed') {
+        return new Response(JSON.stringify({ unexpected: true }), { status: 200 });
+      }
       const rows =
         strategy === 'none'
           ? []
@@ -210,6 +225,24 @@ describe('MLOps recommendations adapter', () => {
       'TMDB Fallback 2',
     ]);
     expect(calls.some((call) => call.url.includes('/movie/161/recommendations'))).toBe(true);
+  });
+
+  it('falls back to the TMDB provider when the MLOps service fails or answers malformed data', async () => {
+    for (const failure of ['http500', 'malformed', 'network'] as const) {
+      const { fetchFn, calls } = makeFetch({ recommendationsFailure: failure });
+      const app = createApp({ fetchFn, cache: null });
+
+      const { res, body } = await requestRecommendations(app, 161, mlopsEnv());
+
+      expect(res.status).toBe(200);
+      expect(body.provider).toBe('tmdb');
+      expect(body.modelVersion).toBeUndefined();
+      expect(body.results.map((movie) => movie.title)).toEqual([
+        'TMDB Fallback 1',
+        'TMDB Fallback 2',
+      ]);
+      expect(calls.some((call) => call.url.includes('/movie/161/recommendations'))).toBe(true);
+    }
   });
 
   it('keeps the TMDB adapter when the MLOps service is not configured', async () => {
