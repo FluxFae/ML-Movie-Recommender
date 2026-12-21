@@ -28,6 +28,39 @@ describe('@ml-movie/contracts schemas', () => {
     expect(parsed.tmdbConfigured).toBe(true);
   });
 
+  it('accepts the optional additive mlops readiness field on HealthResponse', () => {
+    const base = {
+      status: 'ok' as const,
+      service: 'ml-movie-bff',
+      version: '0.1.0',
+      environment: 'test',
+      tmdbConfigured: true,
+      timestamp: new Date().toISOString(),
+    };
+
+    const unconfigured = HealthResponseSchema.parse({
+      ...base,
+      mlops: { configured: false },
+    });
+    expect(unconfigured.mlops).toEqual({ configured: false });
+
+    const ready = HealthResponseSchema.parse({
+      ...base,
+      mlops: { configured: true, ready: true, pending: [] },
+    });
+    expect(ready.mlops).toEqual({ configured: true, ready: true, pending: [] });
+
+    const notReady = HealthResponseSchema.parse({
+      ...base,
+      mlops: { configured: true, ready: false, pending: ['generator'] },
+    });
+    expect(notReady.mlops).toEqual({
+      configured: true,
+      ready: false,
+      pending: ['generator'],
+    });
+  });
+
   it('rejects an invalid HealthResponse status', () => {
     const result = HealthResponseSchema.safeParse({
       status: 'down',

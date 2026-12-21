@@ -3,12 +3,14 @@ import type { MlopsConfig } from './mlops-config.js';
 export class MlopsError extends Error {
   readonly code: string;
   readonly status: number;
+  readonly body?: unknown;
 
-  constructor(code: string, message: string, status: number) {
+  constructor(code: string, message: string, status: number, body?: unknown) {
     super(message);
     this.name = 'MlopsError';
     this.code = code;
     this.status = status;
+    this.body = body;
   }
 }
 
@@ -85,14 +87,16 @@ export function createMlopsClient(config: MlopsConfig, fetchFn: typeof fetch = f
       }
 
       if (!response.ok) {
+        const body = parsed ? payload : undefined;
         const envelope = parsed ? extractErrorEnvelope(payload) : null;
         if (envelope) {
-          throw new MlopsError(envelope.code, envelope.message, response.status);
+          throw new MlopsError(envelope.code, envelope.message, response.status, body);
         }
         throw new MlopsError(
           `mlops_http_${response.status}`,
           `MLOps answered HTTP ${response.status} on ${method} ${path}.`,
           response.status,
+          body,
         );
       }
 

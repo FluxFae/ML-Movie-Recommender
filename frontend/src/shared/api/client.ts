@@ -46,7 +46,21 @@ async function fetchJson<T>(
   });
 
   if (!response.ok) {
-    throw new Error(`${errorLabel} failed with status ${response.status}`);
+    const error = new Error(`${errorLabel} failed with status ${response.status}`) as Error & {
+      code?: string;
+    };
+    try {
+      const body: unknown = await response.json();
+      if (typeof body === 'object' && body !== null && 'code' in body) {
+        const code = (body as { code?: unknown }).code;
+        if (typeof code === 'string' && code.length > 0) {
+          error.code = code;
+        }
+      }
+    } catch {
+      // Keep the status-based error when the response body is not JSON.
+    }
+    throw error;
   }
 
   const data: unknown = await response.json();

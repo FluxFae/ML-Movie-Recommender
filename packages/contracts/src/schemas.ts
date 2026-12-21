@@ -7,6 +7,13 @@ export const HealthResponseSchema = z.object({
   environment: z.string(),
   tmdbConfigured: z.boolean(),
   timestamp: z.string(),
+  mlops: z
+    .object({
+      configured: z.boolean(),
+      ready: z.boolean().optional(),
+      pending: z.array(z.string()).optional(),
+    })
+    .optional(),
 });
 
 export const ApiErrorSchema = z.object({
