@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { MovieDetailSchema, RecommendationsResponseSchema } from '@ml-movie/contracts';
+import { createMlopsRecommendationAdapter } from '../adapters/mlops-recommendation-adapter.js';
 import { createTmdbRecommendationAdapter } from '../adapters/tmdb-recommendation-adapter.js';
 import type { RecommendationProvider } from '../ports/recommendation-provider.js';
 import {
@@ -11,8 +12,10 @@ import {
   withEdgeCache,
   type CacheLike,
 } from '../services/edge-cache.js';
+import { createMlopsClient } from '../services/mlops-client.js';
+import { readMlopsConfig } from '../services/mlops-config.js';
 import { createTmdbClient, type TmdbClient } from '../services/tmdb-client.js';
-import type { AppEnv } from '../types/env.js';
+import type { AppEnv, WorkerBindings } from '../types/env.js';
 
 const MovieIdParamSchema = z.coerce.number().int().positive();
 
@@ -20,6 +23,21 @@ export interface MoviesRouteDeps {
   fetchFn?: typeof fetch;
   cache?: CacheLike | null;
   recommendationProviderFactory?: (client: TmdbClient) => RecommendationProvider;
+}
+
+function resolveRecommendationProvider(
+  env: WorkerBindings,
+  client: TmdbClient,
+  fetchFn?: typeof fetch,
+): RecommendationProvider {
+  const config = readMlopsConfig(env);
+  if (config) {
+    const tmdbFallback = createTmdbRecommendationAdapter(client, 10);
+    return createMlopsRecommendationAdapter(createMlopsClient(config, fetchFn), client, {
+      fallback: tmdbFallback,
+    });
+  }
+  return createTmdbRecommendationAdapter(client, 10);
 }
 
 export function createMoviesRoutes(deps: MoviesRouteDeps = {}): Hono<AppEnv> {
@@ -50,7 +68,7 @@ export function createMoviesRoutes(deps: MoviesRouteDeps = {}): Hono<AppEnv> {
     const client = createTmdbClient(c.env.TMDB_READ_TOKEN, deps.fetchFn);
     const provider = deps.recommendationProviderFactory
       ? deps.recommendationProviderFactory(client)
-      : createTmdbRecommendationAdapter(client, 10);
+      : resolveRecommendationProvider(c.env, client, deps.fetchFn);
 
     const { data, cacheStatus } = await withEdgeCache({
       cache,

@@ -52,10 +52,15 @@ export const CatalogResponseSchema = z.object({
   source: z.enum(['tmdb', 'cache']),
 });
 
+export const RecommendedMovieSchema = MovieSummarySchema.extend({
+  score: z.number().min(0).max(1).optional(),
+});
+
 export const RecommendationsResponseSchema = z.object({
   movieId: z.number().int().positive(),
   provider: z.enum(['tmdb', 'ml-model']),
-  results: z.array(MovieSummarySchema),
+  modelVersion: z.string().min(1).optional(),
+  results: z.array(RecommendedMovieSchema),
 });
 
 export const ChatMessageSchema = z.object({
@@ -203,6 +208,7 @@ export type ApiError = z.infer<typeof ApiErrorSchema>;
 export type Genre = z.infer<typeof GenreSchema>;
 export type GenresResponse = z.infer<typeof GenresResponseSchema>;
 export type MovieSummary = z.infer<typeof MovieSummarySchema>;
+export type RecommendedMovie = z.infer<typeof RecommendedMovieSchema>;
 export type MovieDetail = z.infer<typeof MovieDetailSchema>;
 export type CatalogResponse = z.infer<typeof CatalogResponseSchema>;
 export type RecommendationsResponse = z.infer<typeof RecommendationsResponseSchema>;

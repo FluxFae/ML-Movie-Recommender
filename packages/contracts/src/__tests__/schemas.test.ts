@@ -5,6 +5,7 @@ import {
   ChatResponseSchema,
   GenresResponseSchema,
   HealthResponseSchema,
+  RecommendationsResponseSchema,
   SentimentAnalyzeRequestSchema,
   SentimentAnalyzeResponseSchema,
   UpdateUserProfileRequestSchema,
@@ -75,6 +76,44 @@ describe('@ml-movie/contracts schemas', () => {
     expect(
       ChatRequestSchema.safeParse({
         messages: [{ role: 'user', content: '' }],
+      }).success,
+    ).toBe(false);
+  });
+
+  it('validates RecommendationsResponse additive fields and keeps the previous shape valid', () => {
+    const movie = {
+      id: 693134,
+      title: 'Dune: Part Two',
+      overview: 'Follow the mythic journey of Paul Atreides.',
+      posterPath: '/poster.jpg',
+      backdropPath: '/backdrop.jpg',
+      releaseDate: '2024-02-27',
+      voteAverage: 8.3,
+      genreIds: [878, 12],
+    };
+
+    const withoutAdditive = RecommendationsResponseSchema.parse({
+      movieId: 161,
+      provider: 'tmdb',
+      results: [movie],
+    });
+    expect(withoutAdditive.modelVersion).toBeUndefined();
+    expect(withoutAdditive.results[0]?.score).toBeUndefined();
+
+    const withAdditive = RecommendationsResponseSchema.parse({
+      movieId: 161,
+      provider: 'ml-model',
+      modelVersion: 'mmd-rec-v1',
+      results: [{ ...movie, score: 0.91 }],
+    });
+    expect(withAdditive.modelVersion).toBe('mmd-rec-v1');
+    expect(withAdditive.results[0]?.score).toBe(0.91);
+
+    expect(
+      RecommendationsResponseSchema.safeParse({
+        movieId: 161,
+        provider: 'ml-model',
+        results: [{ ...movie, score: 1.4 }],
       }).success,
     ).toBe(false);
   });
