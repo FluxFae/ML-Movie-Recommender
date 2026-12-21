@@ -1,4 +1,4 @@
-import { AlertCircle, BrainCircuit, Database, RefreshCw } from 'lucide-react';
+import { AlertCircle, BrainCircuit, RefreshCw } from 'lucide-react';
 import { useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import heroBannerImage from '../../assets/Gemini_Generated_Image_Hero.jpg';
@@ -49,7 +49,6 @@ export function CatalogPage() {
 
   const movies = catalogQuery.data?.results ?? [];
   const totalPages = catalogQuery.data?.totalPages ?? 1;
-  const sourceLabel = catalogQuery.data?.source === 'cache' ? 'Edge Cache' : 'TMDB Live';
 
   return (
     <div className="space-y-8">
@@ -63,8 +62,8 @@ export function CatalogPage() {
             <h1 className="text-4xl font-bold tracking-tight text-flux-white">ML Movie</h1>
             <p className="max-w-2xl text-base leading-relaxed text-flux-muted">
               An interactive frontend surfacing backend Machine Learning recommendations, Small
-              Language Model sentiment analysis, and conversational discovery—powered initially by
-              the TMDB API and cached at the edge.
+              Language Model sentiment analysis, and conversational discovery—powered by movie data
+              and models.
             </p>
           </div>
 
@@ -89,17 +88,9 @@ export function CatalogPage() {
               Catalog Discovery Grid
             </h2>
             <p className="text-sm text-flux-muted">
-              Category-diversified titles served in 20-item pages to keep TMDB edge caching lean.
+              Category-diversified titles served in 20-item pages.
             </p>
           </div>
-
-          {catalogQuery.data && (
-            <div className="inline-flex items-center gap-2 rounded-full border border-flux-border bg-flux-surface px-3 py-1 font-mono text-xs text-flux-muted">
-              <Database className="h-3.5 w-3.5 text-flux-sage" />
-              <span>{sourceLabel}</span>
-              {catalogQuery.isFetching && <span className="text-flux-magenta">• Updating</span>}
-            </div>
-          )}
         </div>
 
         {catalogQuery.isPending ? (
