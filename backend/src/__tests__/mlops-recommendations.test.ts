@@ -1,6 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { RecommendationsResponseSchema } from '@ml-movie/contracts';
 import { createApp } from '../app.js';
+import type { CacheLike } from '../services/edge-cache.js';
+
+function createMemoryCache(): CacheLike {
+  const store = new Map<string, Response>();
+  return {
+    async match(request: Request) {
+      const hit = store.get(request.url);
+      return hit ? hit.clone() : undefined;
+    },
+    async put(request: Request, response: Response) {
+      store.set(request.url, response.clone());
+    },
+  };
+}
 
 interface CapturedCall {
   url: string;
@@ -45,7 +59,7 @@ function makeFetch(
   options: {
     strategy?: string;
     failId?: number;
-    recommendationsFailure?: 'http500' | 'malformed' | 'network';
+    recommendationsFailure?: 'http500' | 'malformed' | 'network' | undefined;
   } = {},
 ) {
   const calls: CapturedCall[] = [];
@@ -243,6 +257,41 @@ describe('MLOps recommendations adapter', () => {
       ]);
       expect(calls.some((call) => call.url.includes('/movie/161/recommendations'))).toBe(true);
     }
+  });
+
+  it('keys the recommendations cache by provider mode so a stale TMDB entry never outlives the MLOps configuration', async () => {
+    const { fetchFn } = makeFetch();
+    const cache = createMemoryCache();
+    const app = createApp({ fetchFn, cache });
+
+    const unconfigured = await requestRecommendations(app, 161, BASE_ENV);
+    expect(unconfigured.res.headers.get('X-Cache')).toBe('MISS');
+    expect(unconfigured.body.provider).toBe('tmdb');
+
+    const configured = await requestRecommendations(app, 161, mlopsEnv());
+    expect(configured.res.headers.get('X-Cache')).toBe('MISS');
+    expect(configured.body.provider).toBe('ml-model');
+
+    const configuredAgain = await requestRecommendations(app, 161, mlopsEnv());
+    expect(configuredAgain.res.headers.get('X-Cache')).toBe('HIT');
+    expect(configuredAgain.body.provider).toBe('ml-model');
+  });
+
+  it('does not cache a TMDB fallback while MLOps is live, so recovery is immediate', async () => {
+    const options: {
+      recommendationsFailure?: 'http500' | 'malformed' | 'network' | undefined;
+    } = { recommendationsFailure: 'http500' };
+    const { fetchFn } = makeFetch(options);
+    const cache = createMemoryCache();
+    const app = createApp({ fetchFn, cache });
+
+    const degraded = await requestRecommendations(app, 161, mlopsEnv());
+    expect(degraded.body.provider).toBe('tmdb');
+
+    options.recommendationsFailure = undefined;
+    const recovered = await requestRecommendations(app, 161, mlopsEnv());
+    expect(recovered.body.provider).toBe('ml-model');
+    expect(recovered.body.modelVersion).toBe('mmd-rec-v1');
   });
 
   it('keeps the TMDB adapter when the MLOps service is not configured', async () => {

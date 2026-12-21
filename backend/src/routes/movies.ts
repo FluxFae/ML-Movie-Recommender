@@ -66,15 +66,24 @@ export function createMoviesRoutes(deps: MoviesRouteDeps = {}): Hono<AppEnv> {
     const movieId = MovieIdParamSchema.parse(c.req.param('id'));
     const cache = deps.cache !== undefined ? deps.cache : getDefaultEdgeCache();
     const client = createTmdbClient(c.env.TMDB_READ_TOKEN, deps.fetchFn);
+    const mlopsConfigured = readMlopsConfig(c.env) !== null;
     const provider = deps.recommendationProviderFactory
       ? deps.recommendationProviderFactory(client)
       : resolveRecommendationProvider(c.env, client, deps.fetchFn);
+    const cacheMode = deps.recommendationProviderFactory
+      ? 'custom'
+      : mlopsConfigured
+        ? 'mlops'
+        : 'tmdb';
 
     const { data, cacheStatus } = await withEdgeCache({
       cache,
-      cacheKeyUrl: `https://cache.ml-movie.internal/api/movies/${movieId}/recommendations`,
+      cacheKeyUrl: `https://cache.ml-movie.internal/api/movies/${movieId}/recommendations?provider=${cacheMode}`,
       ttlSeconds: CACHE_TTL_RECOMMENDATIONS_SECONDS,
       fetcher: () => provider.getRecommendations(movieId),
+      // While MLOps is live, a TMDB answer is the fallback (cascade `none` or upstream failure):
+      // never pin it in the edge cache, so recovery and the first ML answer are immediate.
+      shouldCache: (fresh) => !(mlopsConfigured && fresh.provider === 'tmdb'),
       waitUntil: getExecutionWaitUntil(c),
     });
 

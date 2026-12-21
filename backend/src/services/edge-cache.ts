@@ -17,6 +17,7 @@ export interface EdgeCacheOptions<T> {
   ttlSeconds: number;
   fetcher: () => Promise<T>;
   toCachedValue?: (fresh: T) => T;
+  shouldCache?: (fresh: T) => boolean;
   waitUntil?: (promise: Promise<unknown>) => void;
 }
 
@@ -45,7 +46,8 @@ export function getExecutionWaitUntil(
 }
 
 export async function withEdgeCache<T>(options: EdgeCacheOptions<T>): Promise<EdgeCacheResult<T>> {
-  const { cache, cacheKeyUrl, ttlSeconds, fetcher, toCachedValue, waitUntil } = options;
+  const { cache, cacheKeyUrl, ttlSeconds, fetcher, toCachedValue, shouldCache, waitUntil } =
+    options;
   const cacheKey = new Request(cacheKeyUrl, { method: 'GET' });
 
   if (cache) {
@@ -58,7 +60,7 @@ export async function withEdgeCache<T>(options: EdgeCacheOptions<T>): Promise<Ed
 
   const fresh = await fetcher();
 
-  if (cache) {
+  if (cache && (!shouldCache || shouldCache(fresh))) {
     const payloadToCache = toCachedValue ? toCachedValue(fresh) : fresh;
     const responseToCache = new Response(JSON.stringify(payloadToCache), {
       status: 200,
