@@ -13,6 +13,7 @@ export class MlopsError extends Error {
 }
 
 export interface MlopsClient {
+  readonly baseUrl: string;
   request<T = unknown>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T>;
 }
 
@@ -35,6 +36,7 @@ export function createMlopsClient(config: MlopsConfig, fetchFn: typeof fetch = f
   const baseUrl = config.baseUrl.replace(/\/+$/, '');
 
   return {
+    baseUrl,
     async request<T = unknown>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
       const headers: Record<string, string> = {
         Accept: 'application/json',
