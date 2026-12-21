@@ -17,6 +17,7 @@
   },
   "vars": {
     "APP_ENV": "production",
+    "MLOPS_BASE_URL": "https://mlops.fluxfae-dev.com",
   },
   "d1_databases": [
     {

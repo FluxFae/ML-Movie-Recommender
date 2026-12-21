@@ -4,3 +4,8 @@ APP_ENV=development
 # Production Cloudflare Access settings (set as Worker secrets or production vars):
 # CF_ACCESS_TEAM_DOMAIN=https://your-team.cloudflareaccess.com
 # CF_ACCESS_AUD=your_cloudflare_access_application_aud_tag
+# Outbound MLOps serving (leave unset to keep the local stub adapters):
+# MLOPS_BASE_URL=https://mlops.fluxfae-dev.com
+# MLOPS_API_KEY=your_mlops_bearer_token_here
+# MLOPS_CF_ACCESS_CLIENT_ID=your_access_service_token_client_id
+# MLOPS_CF_ACCESS_CLIENT_SECRET=your_access_service_token_client_secret
