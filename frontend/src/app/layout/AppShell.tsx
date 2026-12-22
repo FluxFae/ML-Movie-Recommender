@@ -45,7 +45,7 @@ export function AppShell() {
             <div>
               <p className="text-base font-bold tracking-tight text-flux-white">ML Movie</p>
               <p className="font-mono text-[11px] uppercase tracking-wider text-flux-muted">
-                Flux AI Portfolio
+                ML & SLM Integration
               </p>
             </div>
           </div>
