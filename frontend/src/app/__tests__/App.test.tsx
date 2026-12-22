@@ -96,6 +96,7 @@ describe('App navigation shell', () => {
     expect(screen.getByRole('link', { name: 'Recommendations' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Plot RAG Chat' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'User Settings' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Credits' })).toBeInTheDocument();
 
     expect(screen.getByRole('heading', { name: 'ML Movie' })).toBeInTheDocument();
     expect(await screen.findByText('BFF + TMDB Ready')).toBeInTheDocument();
@@ -111,5 +112,10 @@ describe('App navigation shell', () => {
 
     await user.click(screen.getByRole('link', { name: 'User Settings' }));
     expect(screen.getByRole('heading', { name: 'User Settings' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('link', { name: 'Credits' }));
+    expect(
+      await screen.findByRole('heading', { name: 'Credits & Attribution' }),
+    ).toBeInTheDocument();
   });
 });

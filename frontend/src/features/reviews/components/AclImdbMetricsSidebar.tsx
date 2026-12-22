@@ -1,22 +1,39 @@
 import { BarChart3, FlaskConical, Grid2x2 } from 'lucide-react';
+import { useState } from 'react';
 import type { SentimentModelMetrics } from '@ml-movie/contracts';
 
 interface AclImdbMetricsSidebarProps {
   metrics: SentimentModelMetrics;
   provider: 'stub' | 'slm';
   modelName: string;
+  activePrediction: 'positive' | 'negative' | null;
 }
+
+type MatrixMode = 'counts' | 'percent';
 
 function formatMetricPercent(value: number): string {
   return `${(value * 100).toFixed(1)}%`;
+}
+
+function formatCell(value: number, rowTotal: number, mode: MatrixMode): string {
+  if (mode === 'counts') {
+    return value.toLocaleString();
+  }
+  return rowTotal > 0 ? `${((value / rowTotal) * 100).toFixed(1)}%` : '0.0%';
 }
 
 export function AclImdbMetricsSidebar({
   metrics,
   provider,
   modelName,
+  activePrediction,
 }: AclImdbMetricsSidebarProps) {
   const { tp, fp, fn, tn } = metrics.confusionMatrix;
+  const [matrixMode, setMatrixMode] = useState<MatrixMode>('counts');
+  const positiveRowTotal = tp + fn;
+  const negativeRowTotal = fp + tn;
+  const predictedColumn =
+    activePrediction === 'positive' ? 'Pos' : activePrediction === 'negative' ? 'Neg' : null;
 
   return (
     <aside
@@ -44,6 +61,11 @@ export function AclImdbMetricsSidebar({
         <h2 className="text-lg font-bold tracking-tight text-flux-white">ACL-IMDB Model Metrics</h2>
         <p className="font-mono text-xs text-flux-muted">
           {metrics.dataset} • {modelName}
+        </p>
+        <p className="text-[11px] text-flux-muted">
+          {provider === 'slm'
+            ? 'Holdout evaluation metrics fetched live from the MLOps serving service (cached 5 minutes).'
+            : 'Offline holdout benchmark snapshot shown because live MLOps metrics are unavailable.'}
         </p>
       </div>
 
@@ -80,20 +102,66 @@ export function AclImdbMetricsSidebar({
       </div>
 
       <div className="space-y-3">
-        <h3 className="flex items-center gap-2 font-mono text-xs uppercase tracking-wider text-flux-muted">
-          <Grid2x2 className="h-3.5 w-3.5 text-flux-magenta" />
-          Confusion Matrix ({metrics.splitSize.toLocaleString()} reviews)
-        </h3>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="flex items-center gap-2 font-mono text-xs uppercase tracking-wider text-flux-muted">
+            <Grid2x2 className="h-3.5 w-3.5 text-flux-magenta" />
+            Confusion Matrix ({metrics.splitSize.toLocaleString()} reviews)
+          </h3>
+          <div
+            role="group"
+            aria-label="Confusion matrix display mode"
+            className="inline-flex overflow-hidden rounded-md border border-flux-border bg-flux-charcoal/70 font-mono text-[11px]"
+          >
+            <button
+              type="button"
+              onClick={() => setMatrixMode('counts')}
+              aria-pressed={matrixMode === 'counts'}
+              className={`px-2.5 py-1 transition-colors ${
+                matrixMode === 'counts'
+                  ? 'bg-flux-wine text-flux-white'
+                  : 'text-flux-muted hover:text-flux-white'
+              }`}
+            >
+              Counts
+            </button>
+            <button
+              type="button"
+              onClick={() => setMatrixMode('percent')}
+              aria-pressed={matrixMode === 'percent'}
+              className={`border-l border-flux-border px-2.5 py-1 transition-colors ${
+                matrixMode === 'percent'
+                  ? 'bg-flux-wine text-flux-white'
+                  : 'text-flux-muted hover:text-flux-white'
+              }`}
+            >
+              % (Row)
+            </button>
+          </div>
+        </div>
 
         <div className="overflow-hidden rounded-lg border border-flux-border">
           <table className="w-full border-collapse text-center font-mono text-xs">
             <thead>
               <tr className="border-b border-flux-border bg-flux-charcoal text-flux-muted">
                 <th className="p-2.5 text-left font-medium">Actual \ Pred</th>
-                <th className="border-l border-flux-border p-2.5 font-medium text-flux-success">
+                <th
+                  data-predicted={activePrediction === 'positive' ? 'true' : undefined}
+                  className={`border-l border-flux-border p-2.5 font-medium ${
+                    activePrediction === 'positive'
+                      ? 'bg-flux-success/20 text-flux-success'
+                      : 'text-flux-success'
+                  }`}
+                >
                   Pos
                 </th>
-                <th className="border-l border-flux-border p-2.5 font-medium text-flux-error">
+                <th
+                  data-predicted={activePrediction === 'negative' ? 'true' : undefined}
+                  className={`border-l border-flux-border p-2.5 font-medium ${
+                    activePrediction === 'negative'
+                      ? 'bg-flux-error/20 text-flux-error'
+                      : 'text-flux-error'
+                  }`}
+                >
                   Neg
                 </th>
               </tr>
@@ -101,29 +169,47 @@ export function AclImdbMetricsSidebar({
             <tbody>
               <tr className="border-b border-flux-border bg-flux-charcoal/50">
                 <th className="p-2.5 text-left font-medium text-flux-muted">Actual Pos</th>
-                <td className="border-l border-flux-border bg-flux-success/10 p-2.5 font-bold tabular-nums text-flux-success">
-                  {tp.toLocaleString()}
+                <td
+                  data-predicted={activePrediction === 'positive' ? 'true' : undefined}
+                  className={`border-l border-flux-border bg-flux-success/10 p-2.5 font-bold tabular-nums text-flux-success ${
+                    activePrediction === 'positive' ? 'ring-1 ring-inset ring-flux-success/60' : ''
+                  }`}
+                >
+                  <span>{formatCell(tp, positiveRowTotal, matrixMode)}</span>
                   <span className="block text-[10px] font-normal text-flux-muted">TP</span>
                 </td>
                 <td className="border-l border-flux-border bg-flux-warning/10 p-2.5 font-bold tabular-nums text-flux-warning">
-                  {fn.toLocaleString()}
+                  <span>{formatCell(fn, positiveRowTotal, matrixMode)}</span>
                   <span className="block text-[10px] font-normal text-flux-muted">FN</span>
                 </td>
               </tr>
               <tr className="bg-flux-charcoal/50">
                 <th className="p-2.5 text-left font-medium text-flux-muted">Actual Neg</th>
                 <td className="border-l border-flux-border bg-flux-warning/10 p-2.5 font-bold tabular-nums text-flux-warning">
-                  {fp.toLocaleString()}
+                  <span>{formatCell(fp, negativeRowTotal, matrixMode)}</span>
                   <span className="block text-[10px] font-normal text-flux-muted">FP</span>
                 </td>
-                <td className="border-l border-flux-border bg-flux-success/10 p-2.5 font-bold tabular-nums text-flux-success">
-                  {tn.toLocaleString()}
+                <td
+                  data-predicted={activePrediction === 'negative' ? 'true' : undefined}
+                  className={`border-l border-flux-border bg-flux-success/10 p-2.5 font-bold tabular-nums text-flux-success ${
+                    activePrediction === 'negative' ? 'ring-1 ring-inset ring-flux-success/60' : ''
+                  }`}
+                >
+                  <span>{formatCell(tn, negativeRowTotal, matrixMode)}</span>
                   <span className="block text-[10px] font-normal text-flux-muted">TN</span>
                 </td>
               </tr>
             </tbody>
           </table>
         </div>
+
+        <p className="text-[11px] text-flux-muted">
+          {predictedColumn
+            ? `Active column highlighted for the latest chat prediction: ${
+                activePrediction === 'positive' ? 'Positive' : 'Negative'
+              }.`
+            : 'Analyze a review to highlight the predicted column.'}
+        </p>
       </div>
     </aside>
   );

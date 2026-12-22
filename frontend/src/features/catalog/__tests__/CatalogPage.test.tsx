@@ -86,12 +86,13 @@ describe('CatalogPage', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('Science Fiction')).toBeInTheDocument();
     expect(screen.getByText('8.3')).toBeInTheDocument();
-    expect(screen.getByText('TMDB Live')).toBeInTheDocument();
+    expect(screen.queryByText(/edge cach/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/TMDB Live|Edge Cache/i)).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: '2' }));
 
     expect(await screen.findByText('Blade Runner 2049')).toBeInTheDocument();
-    expect(screen.getByText('Edge Cache')).toBeInTheDocument();
+    expect(screen.queryByText(/edge cach/i)).not.toBeInTheDocument();
     expect(catalogSpy).toHaveBeenCalledWith(2);
 
     vi.spyOn(apiClient, 'fetchMovieDetail').mockResolvedValue({

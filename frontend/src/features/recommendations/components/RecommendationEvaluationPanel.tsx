@@ -2,13 +2,14 @@ import {
   Activity,
   ArrowUpRight,
   BarChart3,
-  CheckCircle2,
+  ChevronRight,
   Database,
   Film,
   FlaskConical,
   Layers,
   Star,
 } from 'lucide-react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import type {
   MovieDetail,
@@ -30,6 +31,14 @@ interface RecommendationEvaluationPanelProps {
   provider?: 'tmdb' | 'ml-model';
   modelVersion?: string;
   metrics?: RecommendationsMetricsResponse | null;
+  onSelectCandidateId: (movieId: number) => void;
+}
+
+interface ScoredCandidate {
+  id: number;
+  title: string;
+  score: number;
+  rank: number;
 }
 
 const integerFormatter = new Intl.NumberFormat('en-US');
@@ -50,6 +59,10 @@ function formatRelativeLift(value: number): string {
   return `${value >= 0 ? '+' : ''}${value.toFixed(2)}%`;
 }
 
+function formatDelta(value: number): string {
+  return `${value >= 0 ? '+' : ''}${value.toFixed(3)}`;
+}
+
 function ScoreTile({ label, value, hint }: { label: string; value: string; hint: string }) {
   return (
     <div className="rounded-lg border border-flux-border bg-flux-charcoal/70 p-3.5">
@@ -63,46 +76,207 @@ function ScoreTile({ label, value, hint }: { label: string; value: string; hint:
 function ScoreDistribution({
   stats,
   selectedScore,
+  selectedId,
+  candidates,
+  onSelectCandidateId,
 }: {
   stats: ServedScoreStats;
   selectedScore: number | null;
+  selectedId: number;
+  candidates: readonly ScoredCandidate[];
+  onSelectCandidateId: (movieId: number) => void;
 }) {
+  const [hoveredId, setHoveredId] = useState<number | null>(null);
+  const hovered = candidates.find((candidate) => candidate.id === hoveredId) ?? null;
+  const delta = selectedScore !== null ? selectedScore - stats.median : null;
+
+  const normalize = (value: number): number => {
+    if (stats.max <= stats.min) {
+      return 0.5;
+    }
+    return Math.min(1, Math.max(0, (value - stats.min) / (stats.max - stats.min)));
+  };
+  const toX = (value: number): number => 18 + normalize(value) * 384;
+  const medianX = toX(stats.median);
+  const selectedX = selectedScore !== null ? toX(selectedScore) : null;
+
   return (
     <div className="rounded-lg border border-flux-border bg-flux-charcoal/70 p-3.5">
-      <p className="font-mono text-[11px] uppercase tracking-wider text-flux-muted">
-        Similarity Score Distribution
-      </p>
-      <div className="mt-2 grid grid-cols-3 gap-3">
-        <div>
-          <p className="font-mono text-[11px] uppercase tracking-wider text-flux-muted">Min</p>
-          <p className="mt-0.5 font-mono text-lg font-bold tabular-nums text-flux-white">
-            {formatScore(stats.min)}
-          </p>
-        </div>
-        <div>
-          <p className="font-mono text-[11px] uppercase tracking-wider text-flux-muted">Median</p>
-          <p className="mt-0.5 font-mono text-lg font-bold tabular-nums text-flux-white">
-            {formatScore(stats.median)}
-          </p>
-        </div>
-        <div>
-          <p className="font-mono text-[11px] uppercase tracking-wider text-flux-muted">Max</p>
-          <p className="mt-0.5 font-mono text-lg font-bold tabular-nums text-flux-white">
-            {formatScore(stats.max)}
-          </p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="font-mono text-[11px] uppercase tracking-wider text-flux-muted">
+          Similarity Score Distribution
+        </p>
+        <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] tabular-nums text-flux-muted">
+          <span>
+            MIN <strong className="font-semibold text-flux-white">{formatScore(stats.min)}</strong>
+          </span>
+          <span aria-hidden="true">•</span>
+          <span>
+            MEDIAN{' '}
+            <strong className="font-semibold text-flux-white">{formatScore(stats.median)}</strong>
+          </span>
+          <span aria-hidden="true">•</span>
+          <span>
+            MAX <strong className="font-semibold text-flux-white">{formatScore(stats.max)}</strong>
+          </span>
         </div>
       </div>
-      <p className="mt-2 font-mono text-[11px] text-flux-muted">
-        <span>
-          {stats.scoredCount} of {stats.totalCount} results carry a provider score (cosine
-          similarity, 0..1).
-        </span>{' '}
-        <span>
-          {selectedScore !== null
-            ? `Selected candidate: ${formatScore(selectedScore)}.`
-            : 'Selected candidate carries no score.'}
-        </span>
-      </p>
+
+      <div className="mt-3 grid gap-4 md:grid-cols-[190px_1fr] md:items-center">
+        <div className="border-b border-flux-border pb-3 md:border-b-0 md:border-r md:pb-0 md:pr-4">
+          <span className="font-mono text-[11px] uppercase tracking-wider text-flux-muted">
+            Selected Score
+          </span>
+          {selectedScore !== null ? (
+            <>
+              <p className="mt-1 font-mono text-3xl font-bold tabular-nums text-flux-success">
+                {formatScore(selectedScore)}
+              </p>
+              {delta !== null && (
+                <p
+                  className={`mt-0.5 font-mono text-[11px] tabular-nums ${
+                    delta >= 0 ? 'text-flux-success' : 'text-flux-warning'
+                  }`}
+                >
+                  {formatDelta(delta)} vs p50
+                </p>
+              )}
+            </>
+          ) : (
+            <p className="mt-1 font-mono text-sm font-semibold text-flux-muted">
+              No Similarity Score
+            </p>
+          )}
+        </div>
+
+        <div className="min-w-0">
+          <div className="mb-2 flex min-h-[16px] items-center gap-1.5 font-mono text-[11px]">
+            <span className="shrink-0 text-flux-magenta">Click ticks to inspect the slate:</span>
+            {hovered && (
+              <span
+                className="truncate text-flux-white"
+                title={`${hovered.title} (${formatScore(hovered.score)})`}
+              >
+                {`${hovered.title} (${formatScore(hovered.score)})`}
+              </span>
+            )}
+          </div>
+          <div className="rounded-lg border border-flux-border bg-flux-surface/70 px-2 py-1.5">
+            <svg
+              viewBox="0 0 420 58"
+              className="h-14 w-full overflow-visible"
+              role="group"
+              aria-label="Candidate similarity rug plot"
+            >
+              <line
+                x1={18}
+                y1={29}
+                x2={402}
+                y2={29}
+                stroke="currentColor"
+                className="text-flux-border"
+                strokeWidth={3}
+                strokeLinecap="round"
+              />
+              <line
+                x1={toX(stats.min)}
+                y1={29}
+                x2={toX(stats.max)}
+                y2={29}
+                stroke="currentColor"
+                className="text-flux-magenta/50"
+                strokeWidth={8}
+                strokeLinecap="round"
+              />
+              <line
+                x1={medianX}
+                y1={12}
+                x2={medianX}
+                y2={46}
+                stroke="currentColor"
+                className="text-flux-muted"
+                strokeWidth={1.5}
+                strokeDasharray="2.5 2.5"
+              />
+              <text
+                x={medianX}
+                y={8}
+                textAnchor="middle"
+                className="fill-flux-muted font-mono text-[8px]"
+              >
+                p50
+              </text>
+
+              {candidates.map((candidate) => {
+                const x = toX(candidate.score);
+                const isSelected = candidate.id === selectedId;
+                return (
+                  <g
+                    key={candidate.id}
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`#${candidate.rank} ${candidate.title}: ${formatScore(candidate.score)}`}
+                    className="cursor-pointer focus:outline-none"
+                    onMouseEnter={() => setHoveredId(candidate.id)}
+                    onMouseLeave={() => setHoveredId(null)}
+                    onClick={() => onSelectCandidateId(candidate.id)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        onSelectCandidateId(candidate.id);
+                      }
+                    }}
+                  >
+                    <title>{`#${candidate.rank} ${candidate.title} (${formatScore(candidate.score)})`}</title>
+                    <line
+                      x1={x}
+                      y1={isSelected ? 8 : 16}
+                      x2={x}
+                      y2={isSelected ? 50 : 42}
+                      stroke="transparent"
+                      strokeWidth={18}
+                      strokeLinecap="round"
+                    />
+                    <line
+                      x1={x}
+                      y1={isSelected ? 10 : 19}
+                      x2={x}
+                      y2={isSelected ? 48 : 39}
+                      stroke="currentColor"
+                      className={
+                        isSelected
+                          ? 'text-flux-magenta'
+                          : 'text-flux-medium-gray hover:text-flux-white'
+                      }
+                      strokeWidth={isSelected ? 4.5 : 3}
+                      strokeLinecap="round"
+                    />
+                  </g>
+                );
+              })}
+
+              {selectedX !== null && (
+                <circle
+                  cx={selectedX}
+                  cy={29}
+                  r={6}
+                  fill="currentColor"
+                  className="text-flux-success"
+                  stroke="#1a1a1a"
+                  strokeWidth={2.5}
+                />
+              )}
+            </svg>
+          </div>
+
+          <div className="mt-1.5 font-mono text-[11px] text-flux-muted">
+            <span>
+              {stats.scoredCount} of {stats.totalCount} results carry a provider score (cosine
+              similarity, 0..1).
+            </span>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
@@ -143,7 +317,7 @@ function ServedOfflineEvaluationBlock({ metrics }: { metrics: RecommendationsMet
   const { temporalLeakage, baselineBeat } = metrics.gates;
 
   return (
-    <div className="space-y-3 border-t border-flux-border pt-5">
+    <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="flex items-center gap-2 font-mono text-xs uppercase tracking-wider text-flux-muted">
           <Layers className="h-3.5 w-3.5 text-flux-magenta" />
@@ -163,31 +337,48 @@ function ServedOfflineEvaluationBlock({ metrics }: { metrics: RecommendationsMet
       </p>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {metricCards.map((metric) => (
-          <div
-            key={metric.id}
-            className="rounded-lg border border-flux-border bg-flux-charcoal/70 p-3.5"
-          >
-            <p className="font-mono text-[11px] uppercase tracking-wider text-flux-muted">
-              {metric.label}
-            </p>
-            <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-flux-white">
-              {formatMetricValue(metric.cfValue)}
-            </p>
-            <p className="mt-1 font-mono text-[11px] text-flux-muted">
-              vs {formatMetricValue(metric.baselineValue)} popularity
-              {metric.lift !== null ? ` (${formatRelativeLift(metric.lift)})` : ''}
-            </p>
-          </div>
-        ))}
+        {metricCards.map((metric) => {
+          const maxValue = Math.max(metric.cfValue, metric.baselineValue);
+          const barWidth = maxValue > 0 ? Math.min(100, (metric.cfValue / maxValue) * 100) : 0;
+          return (
+            <div
+              key={metric.id}
+              className="rounded-lg border border-flux-border bg-flux-charcoal/70 p-3.5"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <p className="font-mono text-[11px] uppercase tracking-wider text-flux-muted">
+                  {metric.label}
+                </p>
+                {metric.lift !== null && (
+                  <span className="shrink-0 rounded-full border border-flux-success/40 bg-flux-success/10 px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-flux-success">
+                    {formatRelativeLift(metric.lift)} lift
+                  </span>
+                )}
+              </div>
+              <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-flux-white">
+                {formatMetricValue(metric.cfValue)}
+              </p>
+              <p className="mt-1 font-mono text-[11px] text-flux-muted">
+                vs {formatMetricValue(metric.baselineValue)} popularity
+              </p>
+              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-flux-dark-gray">
+                <div
+                  className="h-full rounded-full bg-flux-success"
+                  style={{ width: `${barWidth}%` }}
+                />
+              </div>
+            </div>
+          );
+        })}
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
-        <div className="rounded-lg border border-flux-border bg-flux-charcoal/70 p-3.5">
-          <div className="flex items-center justify-between gap-2">
-            <p className="font-mono text-[11px] uppercase tracking-wider text-flux-muted">
+        <details className="group rounded-lg border border-flux-border bg-flux-charcoal/70 p-3.5">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-2">
+            <span className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-wider text-flux-muted">
+              <ChevronRight className="h-3.5 w-3.5 transition-transform group-open:rotate-90" />
               Temporal Leakage Gate
-            </p>
+            </span>
             <span
               className={`rounded-full border px-2 py-0.5 font-mono text-[10px] ${
                 temporalLeakage.passed
@@ -197,7 +388,7 @@ function ServedOfflineEvaluationBlock({ metrics }: { metrics: RecommendationsMet
             >
               {temporalLeakage.passed ? 'Passed' : 'Failed'}
             </span>
-          </div>
+          </summary>
           <ul className="mt-2 space-y-1 font-mono text-[11px] text-flux-muted">
             <li>Eligible users {formatInteger(temporalLeakage.eligibleUsers)}</li>
             <li>
@@ -213,13 +404,14 @@ function ServedOfflineEvaluationBlock({ metrics }: { metrics: RecommendationsMet
               leakage {formatInteger(temporalLeakage.seenItemLeakageCount)}
             </li>
           </ul>
-        </div>
+        </details>
 
-        <div className="rounded-lg border border-flux-border bg-flux-charcoal/70 p-3.5">
-          <div className="flex items-center justify-between gap-2">
-            <p className="font-mono text-[11px] uppercase tracking-wider text-flux-muted">
+        <details className="group rounded-lg border border-flux-border bg-flux-charcoal/70 p-3.5">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-2">
+            <span className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-wider text-flux-muted">
+              <ChevronRight className="h-3.5 w-3.5 transition-transform group-open:rotate-90" />
               Baseline Beat Gate
-            </p>
+            </span>
             <span
               className={`rounded-full border px-2 py-0.5 font-mono text-[10px] ${
                 baselineBeat.passed
@@ -229,7 +421,7 @@ function ServedOfflineEvaluationBlock({ metrics }: { metrics: RecommendationsMet
             >
               {baselineBeat.passed ? 'Passed' : 'Failed'}
             </span>
-          </div>
+          </summary>
           <ul className="mt-2 space-y-1 font-mono text-[11px] text-flux-muted">
             <li>Reference K {baselineBeat.referenceK}</li>
             <li>
@@ -245,7 +437,7 @@ function ServedOfflineEvaluationBlock({ metrics }: { metrics: RecommendationsMet
               {formatMetricValue(baselineBeat.baselineRecallAt10)}
             </li>
           </ul>
-        </div>
+        </details>
       </div>
     </div>
   );
@@ -259,7 +451,7 @@ function OfflineEvaluationBlock({ metrics }: { metrics?: RecommendationsMetricsR
   const { holdout, dataset } = evidence;
 
   return (
-    <div className="space-y-3 border-t border-flux-border pt-5">
+    <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="flex items-center gap-2 font-mono text-xs uppercase tracking-wider text-flux-muted">
           <Layers className="h-3.5 w-3.5 text-flux-magenta" />
@@ -286,15 +478,21 @@ function OfflineEvaluationBlock({ metrics }: { metrics?: RecommendationsMetricsR
             key={metric.id}
             className="rounded-lg border border-flux-border bg-flux-charcoal/70 p-3.5"
           >
-            <p className="font-mono text-[11px] uppercase tracking-wider text-flux-muted">
-              {metric.label}
-            </p>
+            <div className="flex items-start justify-between gap-2">
+              <p className="font-mono text-[11px] uppercase tracking-wider text-flux-muted">
+                {metric.label}
+              </p>
+              {metric.reportedDelta && (
+                <span className="shrink-0 rounded-full border border-flux-success/40 bg-flux-success/10 px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-flux-success">
+                  {metric.reportedDelta} lift
+                </span>
+              )}
+            </div>
             <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-flux-white">
               {metric.recommended}
             </p>
             <p className="mt-1 font-mono text-[11px] text-flux-muted">
               vs {metric.popularityBaseline} popularity
-              {metric.reportedDelta ? ` (${metric.reportedDelta})` : ''}
             </p>
           </div>
         ))}
@@ -334,6 +532,21 @@ function OfflineEvaluationBlock({ metrics }: { metrics?: RecommendationsMetricsR
   );
 }
 
+export function RecommendationOfflineEvaluation({
+  metrics,
+}: {
+  metrics?: RecommendationsMetricsResponse | null;
+}) {
+  return (
+    <section
+      aria-label="Model-Level Offline Evaluation"
+      className="rounded-xl border border-dashed border-flux-border bg-flux-surface p-6 shadow-[0_6px_20px_rgba(107,31,63,0.08)]"
+    >
+      <OfflineEvaluationBlock metrics={metrics} />
+    </section>
+  );
+}
+
 export function RecommendationEvaluationPanel({
   anchorMovie,
   selectedMovie,
@@ -342,6 +555,7 @@ export function RecommendationEvaluationPanel({
   provider,
   modelVersion,
   metrics,
+  onSelectCandidateId,
 }: RecommendationEvaluationPanelProps) {
   if (!selectedMovie) {
     return (
@@ -353,7 +567,6 @@ export function RecommendationEvaluationPanel({
           Select a recommended title from the rail above to inspect the served recommendation facts
           for “{anchorMovie.title}”.
         </p>
-        <OfflineEvaluationBlock metrics={metrics} />
       </section>
     );
   }
@@ -364,6 +577,11 @@ export function RecommendationEvaluationPanel({
     results: recommendations,
     selectedMovieId: selectedMovie.id,
   });
+  const scoredCandidates: ScoredCandidate[] = recommendations.flatMap((movie, index) =>
+    typeof movie.score === 'number'
+      ? [{ id: movie.id, title: movie.title, score: movie.score, rank: index + 1 }]
+      : [],
+  );
   const posterUrl = getTmdbImageUrl(selectedMovie.posterPath, 'w500');
   const releaseYear = selectedMovie.releaseDate ? selectedMovie.releaseDate.slice(0, 4) : 'N/A';
   const noScoresHeadline = 'No Similarity Scores In This Response';
@@ -395,26 +613,6 @@ export function RecommendationEvaluationPanel({
 
             <span className="absolute left-2.5 top-2.5 rounded-full border border-flux-magenta/50 bg-flux-wine/90 px-2.5 py-0.5 font-mono text-xs font-semibold tabular-nums text-flux-white">
               Rank #{selectedRank}
-            </span>
-
-            <span
-              className={`absolute bottom-2.5 left-2.5 inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-semibold ${
-                facts.selectedScore !== null
-                  ? 'border-flux-success/50 bg-flux-charcoal/90 text-flux-success'
-                  : 'border-flux-border bg-flux-charcoal/90 text-flux-muted'
-              }`}
-            >
-              {facts.selectedScore !== null ? (
-                <>
-                  <CheckCircle2 className="h-3 w-3" />
-                  <span>Score {formatScore(facts.selectedScore)}</span>
-                </>
-              ) : (
-                <>
-                  <BarChart3 className="h-3 w-3" />
-                  <span>No Similarity Score</span>
-                </>
-              )}
             </span>
           </div>
 
@@ -458,8 +656,8 @@ export function RecommendationEvaluationPanel({
               <FlaskConical className="h-3.5 w-3.5 text-flux-terracotta" />
               <span>
                 {metrics
-                  ? 'Served facts from this recommendations response, plus model-level offline holdout evidence served by MLOps.'
-                  : `Served facts from this recommendations response, plus a static model-level offline holdout reported by ${RECOMMENDER_OFFLINE_EVIDENCE.providerLabel}.`}
+                  ? 'Served facts from this recommendations response. Model-level offline evidence is shown separately below.'
+                  : `Served facts from this recommendations response. Model-level offline evidence is shown separately below, reported by ${RECOMMENDER_OFFLINE_EVIDENCE.providerLabel}.`}
               </span>
             </p>
           </div>
@@ -508,7 +706,13 @@ export function RecommendationEvaluationPanel({
             </div>
 
             {facts.scoreStats ? (
-              <ScoreDistribution stats={facts.scoreStats} selectedScore={facts.selectedScore} />
+              <ScoreDistribution
+                stats={facts.scoreStats}
+                selectedScore={facts.selectedScore}
+                selectedId={selectedMovie.id}
+                candidates={scoredCandidates}
+                onSelectCandidateId={onSelectCandidateId}
+              />
             ) : (
               <div className="rounded-lg border border-flux-warning/30 bg-flux-warning/10 p-3.5">
                 <p className="font-mono text-[11px] uppercase tracking-wider text-flux-warning">
@@ -518,8 +722,6 @@ export function RecommendationEvaluationPanel({
               </div>
             )}
           </div>
-
-          <OfflineEvaluationBlock metrics={metrics} />
         </div>
       </div>
     </section>

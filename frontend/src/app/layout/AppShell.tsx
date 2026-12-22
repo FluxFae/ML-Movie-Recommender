@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Film, MessagesSquare, Settings, Sparkles } from 'lucide-react';
+import { Film, Info, MessagesSquare, Settings, Sparkles } from 'lucide-react';
 import { NavLink, Outlet } from 'react-router-dom';
 import fluxLogo from '../../assets/logo-flux.svg';
 import { fetchHealth } from '../../shared/api/client';
@@ -9,6 +9,7 @@ const navItems = [
   { to: '/recommendations', label: 'Recommendations', icon: Sparkles, end: false },
   { to: '/chat', label: 'Plot RAG Chat', icon: MessagesSquare, end: false },
   { to: '/settings', label: 'User Settings', icon: Settings, end: false },
+  { to: '/credits', label: 'Credits', icon: Info, end: false },
 ] as const;
 
 export function AppShell() {
@@ -44,7 +45,7 @@ export function AppShell() {
             <div>
               <p className="text-base font-bold tracking-tight text-flux-white">ML Movie</p>
               <p className="font-mono text-[11px] uppercase tracking-wider text-flux-muted">
-                Flux AI Portfolio
+                ML & SLM Integration
               </p>
             </div>
           </div>

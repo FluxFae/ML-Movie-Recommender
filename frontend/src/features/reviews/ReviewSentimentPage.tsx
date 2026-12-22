@@ -12,6 +12,7 @@ import {
   Star,
   ThumbsDown,
   ThumbsUp,
+  TriangleAlert,
   User,
 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
@@ -53,11 +54,13 @@ interface SentimentChatEntry {
 interface ReviewComposerProps {
   movie: MovieDetail;
   existingReview?: UserReview;
+  modelName: string;
   onMetricsUpdate: (
     metrics: SentimentModelMetrics,
     provider: 'stub' | 'slm',
     modelName: string,
   ) => void;
+  onPredictionChange: (label: 'positive' | 'negative') => void;
 }
 
 function parseMovieId(rawId: string | undefined): number | null {
@@ -68,7 +71,13 @@ function parseMovieId(rawId: string | undefined): number | null {
   return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
 }
 
-function ReviewSentimentWorkspace({ movie, existingReview, onMetricsUpdate }: ReviewComposerProps) {
+function ReviewSentimentWorkspace({
+  movie,
+  existingReview,
+  modelName,
+  onMetricsUpdate,
+  onPredictionChange,
+}: ReviewComposerProps) {
   const [rating, setRating] = useState(existingReview?.rating ?? 8);
   const [draft, setDraft] = useState(existingReview?.reviewText ?? '');
   const [entries, setEntries] = useState<SentimentChatEntry[]>([]);
@@ -87,6 +96,7 @@ function ReviewSentimentWorkspace({ movie, existingReview, onMetricsUpdate }: Re
       reviewText,
     });
     onMetricsUpdate(result.metrics, result.provider, result.modelName);
+    onPredictionChange(result.label);
     setEntries((prev) => [
       ...prev,
       {
@@ -114,25 +124,27 @@ function ReviewSentimentWorkspace({ movie, existingReview, onMetricsUpdate }: Re
     }
   }
 
+  const trimmedDraft = draft.trim();
+  const currentAnalysis =
+    latestAnalysis && trimmedDraft.length > 0 && latestAnalysis.reviewText === trimmedDraft
+      ? latestAnalysis.result
+      : null;
+
   async function handleConfirmSave() {
-    const trimmed = draft.trim();
-    if (!trimmed || analyzeMutation.isPending || upsertReviewMutation.isPending) {
+    if (!currentAnalysis || analyzeMutation.isPending || upsertReviewMutation.isPending) {
       return;
     }
 
     setSavedConfirmed(false);
     try {
-      const analysis =
-        latestAnalysis && latestAnalysis.reviewText === trimmed
-          ? latestAnalysis.result
-          : await runAnalysis(trimmed);
+      const analysis = currentAnalysis;
 
       await upsertReviewMutation.mutateAsync({
         movieId: movie.id,
         movieTitle: movie.title,
         posterPath: movie.posterPath,
         rating,
-        reviewText: trimmed,
+        reviewText: trimmedDraft,
         sentimentLabel: analysis.label,
         sentimentScore: analysis.polarityScore,
         sentimentModel: analysis.modelName,
@@ -148,14 +160,33 @@ function ReviewSentimentWorkspace({ movie, existingReview, onMetricsUpdate }: Re
     <section className="space-y-5 rounded-xl border border-flux-border bg-flux-surface p-6">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-flux-border pb-4">
         <div>
-          <h2 className="flex items-center gap-2 text-lg font-semibold text-flux-white">
+          <h2 className="flex flex-wrap items-center gap-2 text-lg font-semibold text-flux-white">
             <MessageSquareText className="h-4 w-4 text-flux-magenta" />
             Review Sentiment Chat
+            {savedConfirmed && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-flux-success/40 bg-flux-success/10 px-2.5 py-0.5 font-mono text-[11px] font-medium text-flux-success">
+                <CheckCircle2 className="h-3 w-3" />
+                Saved to your library
+              </span>
+            )}
           </h2>
           <p className="text-xs text-flux-muted">
             Write a critique to inspect Positive/Negative sentiment and confidence, then confirm to
             save it to your User Settings library.
           </p>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-flux-border bg-flux-charcoal px-2.5 py-0.5 font-mono text-[11px] text-flux-off-white">
+              <Film className="h-3 w-3 text-flux-magenta" />
+              {movie.title}
+            </span>
+            <span
+              aria-label="Active sentiment model"
+              className="inline-flex items-center gap-1.5 rounded-full border border-flux-magenta/40 bg-flux-wine/40 px-2.5 py-0.5 font-mono text-[11px] text-flux-magenta"
+            >
+              <Bot className="h-3 w-3" />
+              {modelName}
+            </span>
+          </div>
         </div>
       </div>
 
@@ -267,23 +298,74 @@ function ReviewSentimentWorkspace({ movie, existingReview, onMetricsUpdate }: Re
       )}
 
       <form onSubmit={handleAnalyzeSubmit} className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <label
-            htmlFor="review-sentiment-rating"
-            className="font-mono text-xs uppercase tracking-wider text-flux-muted"
-          >
-            Your Score (0.5 – 10)
-          </label>
+        <div className="space-y-3 rounded-lg border border-flux-border bg-flux-charcoal/50 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <label
+              htmlFor="review-sentiment-rating"
+              className="font-mono text-xs uppercase tracking-wider text-flux-muted"
+            >
+              Your Rating (0.5 – 10)
+            </label>
+            <span className="rounded-md border border-flux-border bg-flux-charcoal px-3 py-1 font-mono text-sm font-semibold tabular-nums text-flux-white">
+              {rating.toFixed(1)} / 10
+            </span>
+          </div>
+
           <input
             id="review-sentiment-rating"
-            type="number"
+            type="range"
             min={0.5}
             max={10}
             step={0.5}
             value={rating}
             onChange={(event) => setRating(Number(event.target.value))}
-            className="w-24 rounded-lg border border-flux-border bg-flux-charcoal px-3 py-1.5 font-mono text-sm text-flux-white focus:border-flux-magenta focus:outline-none"
+            className="h-2 w-full cursor-pointer appearance-none rounded-full bg-flux-border accent-flux-magenta"
           />
+
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-mono text-[11px] text-flux-muted">
+              Your personal score for the movie — independent of the sentiment model.
+            </span>
+            <div className="flex items-center gap-1.5">
+              {[2, 4, 6, 8, 10].map((quickRating) => (
+                <button
+                  key={quickRating}
+                  type="button"
+                  aria-label={`Set rating to ${quickRating}`}
+                  aria-pressed={rating === quickRating}
+                  onClick={() => setRating(quickRating)}
+                  className={`rounded-md border px-2.5 py-1 font-mono text-xs tabular-nums transition-colors ${
+                    rating === quickRating
+                      ? 'border-flux-magenta bg-flux-wine text-flux-white'
+                      : 'border-flux-border bg-flux-charcoal text-flux-muted hover:border-flux-magenta/60 hover:text-flux-white'
+                  }`}
+                >
+                  {quickRating}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {currentAnalysis &&
+            ((rating >= 7 && currentAnalysis.label === 'negative') ||
+              (rating <= 4 && currentAnalysis.label === 'positive')) && (
+              <div
+                role="status"
+                className="flex items-start gap-2 rounded-lg border border-flux-warning/40 bg-flux-warning/10 px-3.5 py-2.5 font-mono text-xs text-flux-warning"
+              >
+                <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>
+                  <span className="block">
+                    Rating {rating.toFixed(1)}/10 contrasts with predicted{' '}
+                    {currentAnalysis.label === 'negative' ? 'Negative' : 'Positive'} sentiment.
+                  </span>
+                  <span className="mt-1 block text-[11px] text-flux-muted">
+                    Your rating is your own score; the sentiment comes from the review text, not
+                    from the slider.
+                  </span>
+                </span>
+              </div>
+            )}
         </div>
 
         <div className="space-y-2">
@@ -308,7 +390,7 @@ function ReviewSentimentWorkspace({ movie, existingReview, onMetricsUpdate }: Re
         <div className="flex flex-wrap items-center justify-end gap-3">
           <button
             type="submit"
-            disabled={!draft.trim() || analyzeMutation.isPending || upsertReviewMutation.isPending}
+            disabled={!trimmedDraft || analyzeMutation.isPending || upsertReviewMutation.isPending}
             className="inline-flex items-center gap-2 rounded-lg border border-flux-magenta/60 bg-flux-charcoal px-4 py-2.5 text-sm font-semibold text-flux-white transition-colors hover:border-flux-magenta hover:bg-flux-wine/40 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Send className="h-4 w-4 text-flux-magenta" />
@@ -317,7 +399,9 @@ function ReviewSentimentWorkspace({ movie, existingReview, onMetricsUpdate }: Re
 
           <button
             type="button"
-            disabled={!draft.trim() || analyzeMutation.isPending || upsertReviewMutation.isPending}
+            disabled={
+              !currentAnalysis || analyzeMutation.isPending || upsertReviewMutation.isPending
+            }
             onClick={() => void handleConfirmSave()}
             className="inline-flex items-center gap-2 rounded-lg bg-flux-wine px-4 py-2.5 text-sm font-semibold text-flux-white transition-colors hover:bg-flux-hover disabled:cursor-not-allowed disabled:bg-flux-disabled disabled:text-flux-muted"
           >
@@ -346,6 +430,7 @@ export function ReviewSentimentPage() {
     provider: 'stub',
     modelName: 'acl-imdb-preview-stub',
   });
+  const [activePrediction, setActivePrediction] = useState<'positive' | 'negative' | null>(null);
 
   if (movieId === null) {
     return (
@@ -460,19 +545,29 @@ export function ReviewSentimentPage() {
           </section>
 
           <div className="grid gap-6 lg:grid-cols-[1.45fr_1fr] lg:items-start">
-            <ReviewSentimentWorkspace
-              key={`composer-${movie.id}-${existingReview?.updatedAt ?? 'new'}`}
-              movie={movie}
-              existingReview={existingReview}
-              onMetricsUpdate={(metrics, provider, modelName) =>
-                setMetricsState({ metrics, provider, modelName })
-              }
-            />
+            {userSettingsQuery.isPending ? (
+              <section
+                aria-label="Loading review composer"
+                className="h-72 animate-pulse rounded-xl border border-flux-border bg-flux-surface p-6"
+              />
+            ) : (
+              <ReviewSentimentWorkspace
+                key={`composer-${movie.id}`}
+                movie={movie}
+                existingReview={existingReview}
+                modelName={metricsState.modelName}
+                onMetricsUpdate={(metrics, provider, modelName) =>
+                  setMetricsState({ metrics, provider, modelName })
+                }
+                onPredictionChange={setActivePrediction}
+              />
+            )}
 
             <AclImdbMetricsSidebar
               metrics={metricsState.metrics}
               provider={metricsState.provider}
               modelName={metricsState.modelName}
+              activePrediction={activePrediction}
             />
           </div>
         </>
