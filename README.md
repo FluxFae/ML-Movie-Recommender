@@ -20,9 +20,11 @@ A movie discovery web app that showcases **Machine Learning** and **Small Langua
 
 ## The ML behind it
 
-All model inference lives in the companion service, **[ML Movie MLOps](https://github.com/FluxFae/ML-Movie-MLOps)** — deployed at [mlops.fluxfae-dev.com](https://mlops.fluxfae-dev.com). It serves sentiment scoring, recommendation neighbours and the plot RAG endpoints.
+This repository is the application: the React frontend plus the Cloudflare Worker backend, which keeps every model call behind typed ports (`RecommendationProvider`, `ChatProvider`, `SentimentProvider`).
 
-This repository is the product around that service. The Worker BFF talks to it through typed ports and falls back to deterministic local stubs when the service is not configured, so the app runs end to end with no ML infrastructure at all.
+The data and model side lives in the public **[ML Movie Dataset](https://github.com/FluxFae/ML-Movie-Dataset)** repository, and all model inference runs in the **ML Movie MLOps** serving layer — sentiment scoring, recommendation neighbours and the plot RAG endpoints.
+
+Joining those pieces is the whole point: this app, the dataset and the model are meant to be wired into one working product, so standing up the MLOps serving layer that connects them is the exercise. The Worker BFF talks to that layer through the typed ports and falls back to deterministic local stubs when it is not configured, so the app runs end to end with no ML infrastructure at all while you build it.
 
 ## Architecture
 
