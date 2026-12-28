@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { HealthResponseSchema } from '@ml-movie/contracts';
+import { APP_SERVICE_NAME, APP_VERSION } from '../app-info.js';
 import { createMlopsClient, MlopsError } from '../services/mlops-client.js';
 import { readMlopsConfig } from '../services/mlops-config.js';
 import type { AppEnv } from '../types/env.js';
@@ -93,8 +94,8 @@ healthRoutes.get('/', async (c) => {
   const mlops = await probeMlops(c.env);
   const payload = HealthResponseSchema.parse({
     status: 'ok',
-    service: 'ml-movie-bff',
-    version: '0.1.0',
+    service: APP_SERVICE_NAME,
+    version: APP_VERSION,
     environment: c.env.APP_ENV ?? 'development',
     tmdbConfigured: Boolean(c.env.TMDB_READ_TOKEN?.trim()),
     timestamp: new Date().toISOString(),

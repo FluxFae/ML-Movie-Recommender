@@ -1,92 +1,77 @@
-# ML Movie Recommender
+# ML Movie
 
-Portfolio web application designed to showcase **Machine Learning (ML)** and **Small Language Model (SLM)** workflows—recommendations, review sentiment analysis, and conversational discovery—powered initially by the **TMDB API** and architected for zero-cost deployment on **Cloudflare Workers**.
+A movie discovery web app that showcases **Machine Learning** and **Small Language Model** features end to end: personalised recommendations, review sentiment analysis and a plot RAG chat — served from a single Cloudflare Worker at zero infrastructure cost.
+
+![ML Movie catalog](assets/screenshots/homepage-ml-movie-recommender.webp)
+
+## What it does
+
+- **Catalog** — browse TMDB movies in a genre-diversified, paginated grid.
+- **Recommendations** — item-to-item neighbours from the recommender service, with per-candidate scores and offline evaluation evidence (`Precision@K`, `Recall@K`, `NDCG@K`).
+- **Review & sentiment** — write a review and let the sentiment model score its tone before you save it.
+- **Plot RAG chat** — ask questions about a film's plot and get answers backed by retrieved passages with their cosine similarity scores.
+- **User settings** — profile, watchlist, favourites and saved reviews persisted in Cloudflare D1.
+
+## Screenshots
+
+| Suggestions & evaluation                                         | Review & sentiment                                                        | Plot RAG retrieval                                                         |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| ![Recommendations](assets/screenshots/ml-recommender-panel.webp) | ![Review sentiment](assets/screenshots/ml-review-sentiment-ml-movie.webp) | ![Plot RAG chunks](assets/screenshots/retrieved-plot-chunks-ml-movie.webp) |
+
+## The ML behind it
+
+All model inference lives in the companion service, **[ML Movie MLOps](https://github.com/FluxFae/ML-Movie-MLOps)** — deployed at [mlops.fluxfae-dev.com](https://mlops.fluxfae-dev.com). It serves sentiment scoring, recommendation neighbours and the plot RAG endpoints.
+
+This repository is the product around that service. The Worker BFF talks to it through typed ports and falls back to deterministic local stubs when the service is not configured, so the app runs end to end with no ML infrastructure at all.
 
 ## Architecture
 
-- **Monorepo (`pnpm` workspaces):**
-  - `packages/contracts`: Shared **Zod** schemas and TypeScript DTOs acting as the single source of truth between frontend and backend.
-  - `backend/`: **Cloudflare Worker BFF** built with **Hono**. Proxies TMDB requests (keeping tokens server-side), applies short-TTL edge caching via Cloudflare Cache API, defines Hexagonal ports (`RecommendationProvider`, `ChatProvider`, `SentimentProvider`) implemented by both local stubs and the MLOps serving adapters, and serves the built SPA via Workers Static Assets.
-  - `frontend/`: **React + Vite + TypeScript + Tailwind CSS v4 + TanStack Query**, styled with the **Flux** brand design system.
+| Package              | Role                                                                                                                                                                                                                                              |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `frontend/`          | React 19 + Vite + TypeScript + Tailwind CSS v4 + TanStack Query                                                                                                                                                                                   |
+| `backend/`           | Cloudflare Worker BFF on Hono: proxies TMDB (keeping the token server-side), owns the `RecommendationProvider` / `ChatProvider` / `SentimentProvider` ports, stores user data in D1 SQLite and serves the built SPA through Workers Static Assets |
+| `packages/contracts` | Shared Zod schemas and TypeScript DTOs — the single source of truth for both sides                                                                                                                                                                |
 
-## Prerequisites
+## Getting started
 
-- **Node.js** `>= 22`
-- **pnpm** `>= 10`
-- A **TMDB v4 Read Access Token** (for Phase 2+ TMDB integration)
-
-## Local Setup
+Prerequisites: Node.js `>= 22`, pnpm `>= 10`, and a **TMDB v4 Read Access Token**.
 
 1. Install dependencies:
    ```bash
    pnpm install
    ```
-2. Configure local Worker environment variables:
-   ```bash
-   cp backend/.dev.vars.example backend/.dev.vars
-   ```
-   Add your `TMDB_READ_TOKEN` inside `backend/.dev.vars` (gitignored). The optional `MLOPS_*` variables in the same file connect the Worker to the live MLOps serving service; leave them unset to keep the local stub adapters.
-3. Initialize the local Cloudflare D1 (SQLite) database:
+2. Create the local Worker environment file from `backend/.dev.vars.example` and add your `TMDB_READ_TOKEN`. The optional `MLOPS_*` variables connect the live MLOps service — leave them unset to keep the local stub adapters.
+3. Apply the local D1 migrations:
    ```bash
    pnpm db:migrate:local
    ```
-4. Run the backend Worker BFF and frontend dev server in separate terminals:
+4. Start the Worker BFF and the frontend dev server in separate terminals:
    ```bash
    pnpm dev:backend
    pnpm dev:frontend
    ```
-   Vite proxies `/api/*` requests to `http://127.0.0.1:8787`.
+   Vite proxies `/api/*` to `http://127.0.0.1:8787`; the app runs at `http://localhost:5173`.
 
-## Scripts
+### Scripts
 
-- `pnpm lint` — Run ESLint across all workspace packages
-- `pnpm format:check` — Verify Prettier formatting
-- `pnpm typecheck` — Build contracts and typecheck all workspaces
-- `pnpm test` — Run Vitest suites across contracts, backend, and frontend
-- `pnpm build` — Build contracts, frontend bundle, and dry-run the Cloudflare Worker bundle
-- `pnpm db:migrate:local` — Apply D1 SQLite migrations locally
-- `pnpm db:migrate:remote` — Apply D1 SQLite migrations to the remote Cloudflare D1 database
+- `pnpm lint` — ESLint across all workspace packages
+- `pnpm format:check` — Prettier check
+- `pnpm typecheck` — typecheck every workspace
+- `pnpm test` — Vitest suites for contracts, backend and frontend
+- `pnpm build` — build contracts, the SPA bundle and a Worker dry run
 
-## MLOps Serving Integration
+## Production notes
 
-The Worker consumes the deployed serving service (`https://mlops.fluxfae-dev.com`, repo
-`prj-ml-movie-mlops`) through the projections documented in that repo's
-`docs/app-handoff.md`:
+The Worker binds to a custom domain behind **Cloudflare Access**, so in production every `/api/*` endpoint except `/api/health` requires a verified `Cf-Access-Jwt-Assertion`. The sidebar's **Log out** control ends that Access session: set the frontend environment variable `VITE_CF_ACCESS_TEAM_DOMAIN` (a bare team name such as `fluxfae`, even one containing dots such as `flux.fae`, or a full `https://<team>.cloudflareaccess.com`) to sign out through your team login page; leave it unset and the browser uses the same-origin `/cdn-cgi/access/logout` endpoint.
 
-- **Sentiment** — `POST /v1/sentiment` plus `GET /metrics` (sentiment metrics document,
-  cached 5 minutes; a `metrics_unavailable` 404 keeps the ACL-IMDB preview metrics).
-- **Recommendations** — `GET /v1/recommendations/{movie_id}`; neighbour and plot-similarity
-  rows are hydrated from TMDB, exposing `provider: "ml-model"`, `modelVersion` and per-item
-  `score`; `strategy: "none"` falls back to the TMDB recommendation provider.
-- **Recommender evaluation metrics** — `GET /v1/recommendations/metrics` (raw
-  `recommender_metrics.json`, cached 5 minutes) is projected to the K=10 camelCase slice and
-  exposed by the app at `GET /api/recommendations/metrics`; a 404 `metrics_unavailable`
-  (unconfigured or upstream 404) makes the evaluation panel fall back to the bundled dossier
-  block.
-- **Plot chat** — `POST /v1/chat` (`topK` is sent as `top_k`); transient 503 codes
-  (`generation_unavailable`, `embedding_unavailable`, `database_unavailable`) are retried
-  once; the chat `provider` label is read from the service wire. Live chat requires the MLOps
-  service to serve that additive `provider` field.
-- **Degradation** — MLOps failures answer typed `ApiError` envelopes: `MLOPS_TIMEOUT`
-  (504), `MLOPS_UNREACHABLE` (503), `MLOPS_INVALID_RESPONSE` (502), and upstream envelope
-  codes preserved with status 503 or 502. `GET /api/health` includes an `mlops` readiness
-  block (`configured`, `ready`, `pending`) from a bounded `GET /ready` probe.
+## Data & attribution
 
-When `MLOPS_BASE_URL` and `MLOPS_API_KEY` are not both set, the Worker keeps the local stubs
-and the TMDB recommendation provider.
+Movie metadata and artwork come from TMDB. This product uses the TMDb API but is not endorsed or certified by TMDb.
 
-## CI/CD & Production Deployment
+## Built with Gentle Shell
 
-- **Custom Domain & Access Enforcement:** `backend/wrangler.jsonc` binds the Worker to `movie.fluxfae-dev.com` (`custom_domain: true`) and disables `workers_dev` (`workers_dev: false`) so all production traffic routes through Cloudflare Access. In `APP_ENV=production`, every `/api/*` endpoint (except `/api/health`) requires a valid `RS256` `Cf-Access-Jwt-Assertion` header or `CF_Authorization` cookie verified against `${CF_ACCESS_TEAM_DOMAIN}/cdn-cgi/access/certs`.
-- **Cloudflare Worker Secrets / Vars:**
-  - `TMDB_READ_TOKEN` (Worker secret via `wrangler secret put TMDB_READ_TOKEN`)
-  - `CF_ACCESS_TEAM_DOMAIN` (`https://<your-team>.cloudflareaccess.com`, Worker secret or `wrangler.jsonc` `vars`)
-  - `CF_ACCESS_AUD` (Cloudflare Access Application AUD tag, Worker secret or `wrangler.jsonc` `vars`)
-  - `MLOPS_BASE_URL` (`vars` in `wrangler.jsonc`, `https://mlops.fluxfae-dev.com`; override with `wrangler secret put` only if the service moves)
-  - `MLOPS_API_KEY` (Worker secret: bearer the MLOps service expects)
-  - `MLOPS_CF_ACCESS_CLIENT_ID`, `MLOPS_CF_ACCESS_CLIENT_SECRET` (Worker secrets: Cloudflare Access service token `movie-worker2` presented to the MLOps edge)
-- **GitHub Actions Secrets:**
-  - `CLOUDFLARE_API_TOKEN` (with `Workers Scripts: Edit` and `D1: Edit` permissions)
-  - `CLOUDFLARE_ACCOUNT_ID`
-- **CI (`.github/workflows/ci.yml`):** Runs `lint`, `format:check`, `typecheck`, `test`, and `build` on pull requests and feature branch pushes.
-- **Deploy (`.github/workflows/deploy.yml`):** Runs verification, builds all workspaces, applies remote D1 migrations (`wrangler d1 migrations apply ml-movie-db --remote`), and deploys to Cloudflare Workers on `main`.
+This project was built with **Gentle Shell**.
+
+<a href="https://github.com/Gentleman-Programming/gentle-ai">
+  <img width="220" src="https://raw.githubusercontent.com/Gentleman-Programming/gentle-ai/main/docs/assets/brand/built-with-gentle-ai.png" alt="Built with Gentle-AI" />
+</a>

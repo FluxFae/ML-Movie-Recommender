@@ -1,8 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
-import { Film, Info, MessagesSquare, Settings, Sparkles } from 'lucide-react';
+import { Film, Info, LogOut, MessagesSquare, Settings, Sparkles } from 'lucide-react';
 import { NavLink, Outlet } from 'react-router-dom';
 import fluxLogo from '../../assets/logo-flux.svg';
 import { fetchHealth } from '../../shared/api/client';
+import { getLogoutUrl } from '../../shared/auth/logout';
 
 const navItems = [
   { to: '/', label: 'Catalog', icon: Film, end: true },
@@ -38,7 +39,7 @@ export function AppShell() {
 
   return (
     <div className="flex min-h-screen bg-flux-charcoal text-flux-white">
-      <aside className="flex w-64 shrink-0 flex-col justify-between border-r border-flux-border bg-flux-charcoal px-4 py-6">
+      <aside className="sticky top-0 flex h-screen w-64 shrink-0 flex-col justify-between overflow-y-auto border-r border-flux-border bg-flux-charcoal px-4 py-6">
         <div className="space-y-8">
           <div className="flex items-center gap-3 px-2">
             <img src={fluxLogo} alt="Flux logo" className="h-9 w-9 shrink-0" />
@@ -72,11 +73,21 @@ export function AppShell() {
           </nav>
         </div>
 
-        <div className="rounded-lg border border-flux-border bg-flux-surface px-3 py-2.5">
-          <div className="flex items-center gap-2">
-            <span className={`h-2 w-2 rounded-full ${statusDotClass}`} aria-hidden="true" />
-            <span className="font-mono text-xs text-flux-muted">{statusLabel}</span>
+        <div className="space-y-3">
+          <div className="rounded-lg border border-flux-border bg-flux-surface px-3 py-2.5">
+            <div className="flex items-center gap-2">
+              <span className={`h-2 w-2 rounded-full ${statusDotClass}`} aria-hidden="true" />
+              <span className="font-mono text-xs text-flux-muted">{statusLabel}</span>
+            </div>
           </div>
+
+          <a
+            href={getLogoutUrl()}
+            className="flex items-center gap-3 rounded-lg border border-flux-border px-3 py-2.5 text-sm font-medium text-flux-muted transition-colors duration-200 hover:border-flux-magenta/40 hover:bg-flux-surface hover:text-flux-white"
+          >
+            <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>Log out</span>
+          </a>
         </div>
       </aside>
 
