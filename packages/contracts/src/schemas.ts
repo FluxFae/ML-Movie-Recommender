@@ -270,7 +270,41 @@ export const UserSettingsSummarySchema = z.object({
   reviews: z.array(UserReviewSchema),
 });
 
+export const MlopsStatusReportSchema = z
+  .object({
+    service: z.string(),
+    version: z.string(),
+    capabilities: z.record(
+      z.string(),
+      z.object({ configured: z.boolean(), proven: z.boolean() }).passthrough(),
+    ),
+    pending: z.array(z.string()),
+    pins: z.record(z.string(), z.unknown()).optional(),
+    freshness: z.record(z.string(), z.unknown()).optional(),
+    live: z.record(z.string(), z.unknown()).optional(),
+    sources: z.record(z.string(), z.unknown()).optional(),
+  })
+  .passthrough();
+
+export const StatusResponseSchema = z.object({
+  generatedAt: z.string(),
+  app: z.object({
+    service: z.literal('ml-movie-bff'),
+    version: z.string(),
+    environment: z.string(),
+    tmdbConfigured: z.boolean(),
+  }),
+  mlops: z.object({
+    configured: z.boolean(),
+    reachable: z.boolean(),
+    status: MlopsStatusReportSchema.nullable(),
+    error: z.object({ code: z.string(), message: z.string() }).nullable(),
+  }),
+});
+
 export type HealthResponse = z.infer<typeof HealthResponseSchema>;
+export type MlopsStatusReport = z.infer<typeof MlopsStatusReportSchema>;
+export type StatusResponse = z.infer<typeof StatusResponseSchema>;
 export type ApiError = z.infer<typeof ApiErrorSchema>;
 export type Genre = z.infer<typeof GenreSchema>;
 export type GenresResponse = z.infer<typeof GenresResponseSchema>;

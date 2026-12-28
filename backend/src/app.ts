@@ -12,6 +12,7 @@ import { healthRoutes } from './routes/health.js';
 import { createMoviesRoutes } from './routes/movies.js';
 import { createRecommendationsMetricsRoutes } from './routes/recommendations-metrics.js';
 import { createSentimentRoutes } from './routes/sentiment.js';
+import { createStatusRoutes } from './routes/status.js';
 import { createUserRoutes } from './routes/user.js';
 import type { CacheLike } from './services/edge-cache.js';
 import type { TmdbClient } from './services/tmdb-client.js';
@@ -46,6 +47,7 @@ export function createApp(deps: AppDependencies = {}): Hono<AppEnv> {
   app.route('/api/chat', createChatRoutes(deps));
   app.route('/api/recommendations', createRecommendationsMetricsRoutes(deps));
   app.route('/api/sentiment', createSentimentRoutes(deps));
+  app.route('/api/status', createStatusRoutes(deps));
   app.route('/api/user', createUserRoutes(deps));
 
   app.all('/api/*', notFoundHandler);

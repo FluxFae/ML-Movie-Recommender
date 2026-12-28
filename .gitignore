@@ -16,7 +16,10 @@ coverage/
 .engram/
 odd/
 project-context.json
-frontend/resources/design/stitch_site_ai_design_system/
+frontend/resources/design/
+
+# Local working docs shared with the meta repo
+docs/
 
 # OS & editor files
 .DS_Store

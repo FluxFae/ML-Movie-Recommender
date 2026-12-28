@@ -62,7 +62,7 @@ export function createMlopsClient(config: MlopsConfig, fetchFn: typeof fetch = f
       let response: Response;
       try {
         response = await fetchFn(`${baseUrl}${path}`, init);
-      } catch (error) {
+      } catch {
         if (controller.signal.aborted) {
           throw new MlopsError(
             'mlops_timeout',
@@ -70,8 +70,11 @@ export function createMlopsClient(config: MlopsConfig, fetchFn: typeof fetch = f
             0,
           );
         }
-        const detail = error instanceof Error ? error.message : 'unknown transport failure';
-        throw new MlopsError('mlops_unreachable', `MLOps request failed: ${detail}`, 0);
+        throw new MlopsError(
+          'mlops_unreachable',
+          'MLOps request failed before reaching the service.',
+          0,
+        );
       } finally {
         clearTimeout(timer);
       }
